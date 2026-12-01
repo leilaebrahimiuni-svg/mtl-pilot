@@ -205,9 +205,10 @@ def prepare_tasks(migration_group_col=None):
         "formulation": gc
     }).groupby("cell")["formulation"].nunique()
     rare_cells = set(cell_form_counts[cell_form_counts <= 2].index)
-    rare_formulations = set(c.loc[
-        c["Cell-identification"].fillna("NA").astype(str).isin(rare_cells), gc_cols
-    ].fillna("NA").astype(str).agg("|".join, axis=1))
+    rare_cell_mask = c["Cell-identification"].fillna("NA").astype(str).isin(rare_cells)
+    # Use exactly the same formulation key as gc (including the raw Doping
+    # Ratio string); otherwise the forced-training keys would never match.
+    rare_formulations = set(gc[rare_cell_mask])
     forced_train = {"cytotoxicity": rare_formulations}
     if (len(gc) != 637 or gc.nunique() != 387 or len(rare_cells) != 68
             or int(c["Cell-identification"].fillna("NA").astype(str).isin(rare_cells).sum()) != 89
