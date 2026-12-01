@@ -62,12 +62,17 @@ jobs:
               print(f"{path}: {len(df)} rows, {len(df.columns)} columns")
           PY
 
-      - name: Run revised H1 analysis (20 repeated splits)
+      - name: Run revised H1 analysis (20 repeated splits; exact conditions)
         run: |
           python mtl_manuscript_protocol_revised.py 20 --antimicrobial-grouping exact
           python analyze_results_revised.py results/results_manuscript_protocol_revised.json
 
-      - name: Upload derived H1 smoke-test outputs
+      - name: Run antimicrobial synthesis-profile sensitivity (20 repeated splits)
+        run: |
+          python mtl_manuscript_protocol_revised.py 20 --antimicrobial-grouping synthesis
+          python analyze_results_revised.py results/results_manuscript_protocol_revised_synthesis_grouped.json
+
+      - name: Upload derived H1 and grouping-sensitivity outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -75,5 +80,7 @@ jobs:
           path: |
             results/results_manuscript_protocol_revised.json
             results/summary_statistics_revised.json
+            results/results_manuscript_protocol_revised_synthesis_grouped.json
+            results/summary_statistics_revised_synthesis_grouped.json
           if-no-files-found: warn
           retention-days: 14
