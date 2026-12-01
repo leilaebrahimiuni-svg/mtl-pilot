@@ -59,9 +59,9 @@ python mtl_manuscript_protocol.py 20
 python analyze_results.py
 ```
 
-The original protocol writes `results/results_manuscript_protocol.json`; the analysis script reads that file and writes `results/summary_statistics.json`.
+The current original script writes `results/results_manuscript_protocol.json`; the analysis script reads that path and writes `results/summary_statistics.json`. However, the repository currently commits `results_manuscript_protocol.json` and `summary_statistics.json` at the repository root, not under `results/`. Those root-level JSON files are therefore not at the paths expected by the current scripts and should be treated as legacy/archived outputs until their generating code version is identified.
 
-**Reproducibility status:** these files represent the original public protocol. The summary statistics currently in the repository do not match all H1 values in the latest manuscript version. Therefore, do not treat the current JSON files as a verified reproduction of the latest manuscript tables until the discrepancy has been resolved and the matching outputs have been committed.
+**Reproducibility status:** the root-level public summary statistics do not match the H1 values in the latest manuscript. The current code and committed result files are not a verified, version-matched reproduction package. Do not treat the root-level JSON files as outputs of the current scripts or replace manuscript values with them.
 
 ## Run the revised H1 protocol (separate, not yet validated against the manuscript)
 
