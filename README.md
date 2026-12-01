@@ -63,9 +63,9 @@ The current original script writes `results/results_manuscript_protocol.json`; t
 
 **Reproducibility status:** the root-level public summary statistics do not match the H1 values in the latest manuscript. The current code and committed result files are not a verified, version-matched reproduction package. Do not treat the root-level JSON files as outputs of the current scripts or replace manuscript values with them.
 
-## Run the revised H1 protocol (separate, not yet validated against the manuscript)
+## Run the revised H1 protocol (reproduced in CI; manuscript-aligned H1 values)
 
-The revised scripts use a separate preprocessing and checkpoint-selection procedure. They are kept separate so that the original protocol and its outputs are not overwritten. The revised protocol supports two antimicrobial grouping modes: `exact` (all 21 experimental inputs; 122 groups) and `synthesis` (x1-x16; 20 groups).
+The revised scripts use a separate preprocessing and checkpoint-selection procedure. They are kept separate so that the original protocol and its outputs are not overwritten. The 20-repeat exact-grouping run completed successfully in GitHub Actions on 1 December 2026, and its summary statistics match the H1 results reported in the revised manuscript. The revised protocol supports two antimicrobial grouping modes: `exact` (all 21 experimental inputs; 122 groups) and `synthesis` (x1-x16; 20 groups).
 
 ```bash
 python mtl_manuscript_protocol_revised.py 20
