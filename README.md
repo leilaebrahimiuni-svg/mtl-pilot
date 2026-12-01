@@ -12,7 +12,7 @@ All Python scripts are stored in the repository root (the top-level directory), 
 - `mtl_manuscript_protocol_revised.py`: separate revised H1 protocol; it does not overwrite the original script or its results.
 - `analyze_results_revised.py`: statistical analysis for the revised protocol output.
 
-## Source data (not included)
+## Source data and parser input locations
 
 **Repository inventory finding:** the three publisher supplementary source files listed below are currently tracked at the repository root (alongside the article PDFs); they are not stored under `data/raw/`. The parser scripts expect them under `data/raw/`, so a local run requires copying each file to that directory using the exact filename below. No extracted CSV tables are committed. Because these publisher files are already present in the repository, their redistribution status must be checked against the applicable publisher licence/terms before the repository is shared further; the MIT code licence does not grant rights to those source files.
 
@@ -74,7 +74,7 @@ python analyze_results_revised.py
 
 The revised protocol writes `results/results_manuscript_protocol_revised.json`; the revised analysis script reads it and writes `results/summary_statistics_revised.json`.
 
-**Important execution caveat:** the revised protocol strictly rejects missing or ambiguous values in Park et al.'s `Doping Ratio(%)` column. The source table includes missing values, so the Park missing-value rule must be resolved and implemented consistently with the manuscript before this revised run can be considered executable or used to support manuscript results. Do not silently replace missing values or interpret ranges/ratios without a documented source-specific rule.
+**Important execution and methods caveats confirmed by inspecting the committed code and the Park source spreadsheet:** (1) the Park source contains 370 blank `Doping Ratio(%)` values, all paired with blank `Doping`; the current revised script nevertheless raises an error on the first missing ratio instead of applying the manuscript's stated 0% rule for these rows; (2) the source contains 49 slash-separated ratio rows, but the current revised parser accepts only a single scalar and does not implement the manuscript's rule to sum components only when their count matches the listed dopant elements; and (3) the current revised split code groups 387 nanoparticle formulations but does not reserve the 58 formulations associated with rare cell lines (68 cell lines; 89 rows) for training. The manuscript reports that all 58 formulations (132 rows in total) are retained in training, yielding about 49 test formulation groups rather than the approximately 58 expected from an unrestricted 15% split of all 387 groups. Consequently, the committed revised script does not currently implement the Park preprocessing/splitting protocol described in the manuscript and should not be used to reproduce its reported H1 cytotoxicity results until these discrepancies are fixed and tested.
 
 ## Scope and limitations
 
