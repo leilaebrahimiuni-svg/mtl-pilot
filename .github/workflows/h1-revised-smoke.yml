@@ -64,9 +64,9 @@ jobs:
               print(f"{path}: {len(df)} rows, {len(df.columns)} columns")
           PY
 
-      - name: Run revised H1 smoke test (2 repeated splits)
+      - name: Run revised H1 analysis (20 repeated splits)
         run: |
-          python mtl_manuscript_protocol_revised.py 2 --antimicrobial-grouping exact
+          python mtl_manuscript_protocol_revised.py 20 --antimicrobial-grouping exact
           python analyze_results_revised.py results/results_manuscript_protocol_revised.json
 
       - name: Upload derived H1 smoke-test outputs
