@@ -1,62 +1,87 @@
 # Task-sharing pilot (H1) for the multi-task framework proposal
 
-Code and results for the preliminary test of H1 (does hard parameter sharing across three
-unrelated datasets change per-task error?) in the manuscript *Toward Multi-Task Prediction of
-Nanoparticle Migration and Toxicity in Food-Contact Packaging: A Framework Proposal and a
-Preliminary Task-Sharing Test* (submitted to Frontiers in Toxicology, Hypothesis and Theory).
+Code and selected outputs for the preliminary test of H1 (whether hard parameter sharing across three proxy datasets changes per-task error) in the manuscript *Toward Multi-Task Prediction of Nanoparticle Migration and Toxicity in Food-Contact Packaging: A Proxy-Task Framework Proposal and Preliminary Task-Sharing Test*.
 
-## What the code does
+## Repository layout and scripts
 
-1. `src/parse_*.py` extract row-level tables from the three source papers' supplementary files
-   (1,847 migration rows, 637 cytotoxicity rows, 199 antimicrobial rows) and stop with an error if
-   the row count differs from the expected one.
-2. `src/mtl_manuscript_protocol.py` runs 20 group-aware splits (70/15/15 by migrant, nanoparticle
-   or experimental condition; seeds 1000-1019). For each task it trains (a) a gradient-boosted
-   regressor (reference only), (b) a single-task network and (c) a shared-trunk multi-task network
-   (one Adam step per epoch on the summed loss; 1,000 epochs; test RMSE read at each task's best
-   validation epoch). Networks are written in NumPy with manual backpropagation; the gradients are
-   checked against finite differences at the start of each run.
-3. `src/analyze_results.py` computes the statistics in the manuscript (paired differences,
-   Nadeau-Bengio corrected t-test, Wilcoxon test, Holm adjustment, 95% intervals).
+All Python scripts are stored in the repository root (the top-level directory), **not** in a `src/` directory.
 
-## Data (not included)
+- `parse_vaferi.py`, `parse_park.py`, `parse_dechakupt.py`: extract the three source tables into CSV files under `data/`.
+- `mtl_manuscript_protocol.py`: original H1 protocol.
+- `analyze_results.py`: statistical analysis of the original protocol output.
+- `mtl_manuscript_protocol_revised.py`: separate revised H1 protocol; it does not overwrite the original script or its results.
+- `analyze_results_revised.py`: statistical analysis for the revised protocol output.
 
-Download the following files from the publishers and place them in `data/raw/` under these names.
-All three source papers are CC BY-NC-ND 4.0, so the data and any tables derived from them are not
-redistributed here.
+## Source data (not included)
 
-| Task | Source | File |
+Download the following publisher supplementary files and place them in `data/raw/` using the exact filenames below. The source articles/supplementary materials have reuse restrictions; this repository does not redistribute the extracted source tables.
+
+| Task | Source | Required file |
 |---|---|---|
-| Migration | Vaferi et al. (2025), Sci. Rep. 15, 7806, https://doi.org/10.1038/s41598-025-92459-x | `41598_2025_92459_MOESM1_ESM.pdf` |
-| Antimicrobial | Dechakupt et al. (2026), Biomater. Biosyst. 21, 100132, https://doi.org/10.1016/j.bbiosy.2026.100132 | `1-s2.0-S2666534426000061-mmc1.docx` |
-| Cytotoxicity | Park et al. (2025), ACS Nanosci. Au 5, 344-352, https://doi.org/10.1021/acsnanoscienceau.5c00035 | `ng5c00035_si_002.xlsx` |
+| Migration proxy | Vaferi et al. (2025), *Scientific Reports* 15, 7806, https://doi.org/10.1038/s41598-025-92459-x | `41598_2025_92459_MOESM1_ESM.pdf` |
+| Antimicrobial proxy | Dechakupt et al. (2026), *Biomaterials and Biosystems* 21, 100132, https://doi.org/10.1016/j.bbiosy.2026.100132 | `1-s2.0-S2666534426000061-mmc1.docx` |
+| Cytotoxicity proxy | Park et al. (2025), *ACS Nanoscience Au* 5, 344–352, https://doi.org/10.1021/acsnanoscienceau.5c00035 | `ng5c00035_si_002.xlsx` |
 
 ## Requirements
 
-Python 3.12 (tested with 3.12.3), `pip install -r requirements.txt`, plus the command-line tools
-`pdftotext` (poppler) and `pandoc` used by the parsers. Tested versions: NumPy 2.4.4, SciPy 1.17.1,
-scikit-learn 1.8.0, pandas 3.0.2.
-
-## Run
+Use Python 3.12 (the original run log reports Python 3.12.3). Install the packages with:
 
 ```bash
-python src/parse_vaferi.py
-python src/parse_dechakupt.py
-python src/parse_park.py
-python src/mtl_manuscript_protocol.py 20     # writes results/results_manuscript_protocol.json
-python src/analyze_results.py                # writes results/summary_statistics.json
+python -m pip install -r requirements.txt
 ```
 
-`results/results_manuscript_protocol.json` is the output reported in the manuscript. Running the
-scripts again on the same input files reproduces it byte for byte (all seeds are fixed).
+The Vaferi and Dechakupt parsers also require `pdftotext` (Poppler) and `pandoc` on the system PATH, respectively.
 
-## Limitations
+## Extract the source tables
 
-The pilot tests only hard parameter sharing between proxy tasks that share no mechanism. It does not
-test the physics penalty, conformal prediction or active learning described in the manuscript, and
-none of the datasets contains nanoparticle migration measurements. Networks use linear encoders, one
-trunk width and untuned hyperparameters.
+Run these commands from the repository root:
+
+```bash
+python parse_vaferi.py
+python parse_dechakupt.py
+python parse_park.py
+```
+
+The parsers expect the source files in `data/raw/` and write:
+
+- `data/vaferi_migration_data.csv` (1,847 rows)
+- `data/dechakupt_antimicrobial_data.csv` (199 rows)
+- `data/park_cytotoxicity_data.csv` (637 rows)
+
+Each parser checks expected row counts (and, where coded, additional structure checks) and stops if its extraction checks fail.
+
+## Run the original H1 protocol
+
+From the repository root:
+
+```bash
+python mtl_manuscript_protocol.py 20
+python analyze_results.py
+```
+
+The original protocol writes `results/results_manuscript_protocol.json`; the analysis script reads that file and writes `results/summary_statistics.json`.
+
+**Reproducibility status:** these files represent the original public protocol. The summary statistics currently in the repository do not match all H1 values in the latest manuscript version. Therefore, do not treat the current JSON files as a verified reproduction of the latest manuscript tables until the discrepancy has been resolved and the matching outputs have been committed.
+
+## Run the revised H1 protocol (separate, not yet validated against the manuscript)
+
+The revised scripts use a different preprocessing and checkpoint-selection procedure. They are kept separate so that the original protocol and its outputs are not overwritten.
+
+```bash
+python mtl_manuscript_protocol_revised.py 20
+python analyze_results_revised.py
+```
+
+The revised protocol writes `results/results_manuscript_protocol_revised.json`; the revised analysis script reads it and writes `results/summary_statistics_revised.json`.
+
+**Important execution caveat:** the revised protocol strictly rejects missing or ambiguous values in Park et al.'s `Doping Ratio(%)` column. The source table includes missing values, so the Park missing-value rule must be resolved and implemented consistently with the manuscript before this revised run can be considered executable or used to support manuscript results. Do not silently replace missing values or interpret ranges/ratios without a documented source-specific rule.
+
+## Scope and limitations
+
+The pilot evaluates hard parameter sharing across three proxy tasks: conventional small-molecule food-contact partitioning, nanoparticle cytotoxicity and AgNP antimicrobial activity. None of the three datasets contains direct nanoparticle migration outcomes. The pilot therefore does not validate a nanoparticle-migration predictor.
+
+The pilot does not implement the proposed direct-migration physics penalty. Conformal calibration and active learning are not part of the H1 experiment. The revised H1 script is a separate protocol revision and has not yet been shown to reproduce the H1 values in the latest manuscript. The analyses are internal repeated hold-out tests, not external validation.
 
 ## License
 
-Code: MIT (see `LICENSE`). The license covers the code only, not the source datasets.
+Code: MIT (see `LICENSE`). This license covers the code only, not the source datasets or publisher supplementary materials.
