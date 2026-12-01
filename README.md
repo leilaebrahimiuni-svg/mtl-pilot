@@ -65,7 +65,7 @@ The current original script writes `results/results_manuscript_protocol.json`; t
 
 ## Run the revised H1 protocol (separate, not yet validated against the manuscript)
 
-The revised scripts use a different preprocessing and checkpoint-selection procedure. They are kept separate so that the original protocol and its outputs are not overwritten.
+The revised scripts use a separate preprocessing and checkpoint-selection procedure. They are kept separate so that the original protocol and its outputs are not overwritten.
 
 ```bash
 python mtl_manuscript_protocol_revised.py 20
@@ -74,7 +74,7 @@ python analyze_results_revised.py
 
 The revised protocol writes `results/results_manuscript_protocol_revised.json`; the revised analysis script reads it and writes `results/summary_statistics_revised.json`.
 
-**Important execution and methods caveats confirmed by inspecting the committed code and the Park source spreadsheet:** (1) the Park source contains 370 blank `Doping Ratio(%)` values, all paired with blank `Doping`; the current revised script nevertheless raises an error on the first missing ratio instead of applying the manuscript's stated 0% rule for these rows; (2) the source contains 49 slash-separated ratio rows, but the current revised parser accepts only a single scalar and does not implement the manuscript's rule to sum components only when their count matches the listed dopant elements; and (3) the current revised split code groups 387 nanoparticle formulations but does not reserve the 58 formulations associated with rare cell lines (68 cell lines; 89 rows) for training. The manuscript reports that all 58 formulations (132 rows in total) are retained in training, yielding about 49 test formulation groups rather than the approximately 58 expected from an unrestricted 15% split of all 387 groups. Consequently, the committed revised script does not currently implement the Park preprocessing/splitting protocol described in the manuscript and should not be used to reproduce its reported H1 cytotoxicity results until these discrepancies are fixed and tested.
+**Park preprocessing and split logic (revised on this audit branch):** the revised script now maps a blank `Doping Ratio(%)` to 0 only when `Doping` is also blank; parses slash-separated ratios only when the component count matches the listed dopant-element count; and reserves all formulations associated with cell lines represented by at most two formulations for training. Inspection of the Park source spreadsheet confirmed 637 rows, 110 cell lines, 370 jointly blank `Doping`/`Doping Ratio(%)` entries, 49 slash-separated ratio rows, 387 formulation groups, 68 rare cell lines (89 rows), 58 formulations associated with those rare lines (132 rows total), and no mismatched slash-component counts. The revised code also now treats Dechakupt `x7`–`x16` and `x19`–`x21` as categorical features, rather than coercing all 21 predictors to numeric values. These changes align the implementation with the preprocessing and feature-type descriptions in the manuscript/README, but they have **not yet been executed end-to-end** against all three extracted datasets or shown to reproduce the manuscript's H1 results.
 
 ## Scope and limitations
 
