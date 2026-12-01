@@ -3,8 +3,6 @@ name: H1 revised protocol smoke test
 on:
   push:
     branches: [audit/readme-root-paths-2026-12-01]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
