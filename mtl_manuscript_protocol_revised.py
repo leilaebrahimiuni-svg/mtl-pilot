@@ -294,7 +294,7 @@ def gradcheck_all():
                 worst=max(worst,abs((plus-minus)/2e-6-g[ix]))
     return worst
 
-def run_split(seed, task_specs, forced_train_by_task=None):
+def run_split(seed, task_specs, forced_train_by_task=None, config=None):
     split_info={}; prepared={}
     forced_train_by_task = forced_train_by_task or {}
     for name,(frame,num_cols,cat_cols,y,groups) in task_specs.items():
