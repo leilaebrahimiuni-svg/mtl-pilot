@@ -14,7 +14,7 @@ All Python scripts are stored in the repository root (the top-level directory), 
 
 ## Source data (not included)
 
-Download the following publisher supplementary files and place them in `data/raw/` using the exact filenames below. The source articles/supplementary materials have reuse restrictions; this repository does not redistribute the extracted source tables.
+**Repository inventory finding:** the three publisher supplementary source files listed below are currently tracked at the repository root (alongside the article PDFs); they are not stored under `data/raw/`. The parser scripts expect them under `data/raw/`, so a local run requires copying each file to that directory using the exact filename below. No extracted CSV tables are committed. Because these publisher files are already present in the repository, their redistribution status must be checked against the applicable publisher licence/terms before the repository is shared further; the MIT code licence does not grant rights to those source files.
 
 | Task | Source | Required file |
 |---|---|---|
