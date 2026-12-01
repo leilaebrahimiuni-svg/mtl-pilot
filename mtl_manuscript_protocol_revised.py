@@ -153,10 +153,10 @@ def prepare_tasks(migration_group_col=None):
     ].fillna("NA").astype(str).agg("|".join, axis=1))
     forced_train = {"cytotoxicity": rare_formulations}
 
-    xa_cols = [f"x{i}" for i in range(1, 22)]
-    Xa = d[xa_cols].apply(pd.to_numeric, errors="raise").to_numpy(float)
+    xa_numeric = [f"x{i}" for i in list(range(1, 7)) + [17, 18]]
+    xa_categorical = [f"x{i}" for i in list(range(7, 17)) + [19, 20, 21]]
     ya = pd.to_numeric(d["y"], errors="raise").to_numpy(float)
-    ga = d[xa_cols].astype(str).agg("|".join, axis=1).to_numpy()
+    ga = d[[f"x{i}" for i in range(1, 22)]].astype(str).agg("|".join, axis=1).to_numpy()
 
     tasks = {
         "migration": (v, ["etoh_eq", "logKow", "temp"], ["material_code"], ym, gm),
@@ -164,7 +164,7 @@ def prepare_tasks(migration_group_col=None):
             ["Core", "Doping", "Shell", "Coating and Modification(Ligand and Surface modification chemical)",
              "Cell-identification", "Cell-anatomical-type", "Cell-source-species", "Cell-origin",
              "Cell-tissue-organ-origin"], yc, gc),
-        "antimicrobial": (d, xa_cols, [], ya, ga)
+        "antimicrobial": (d, xa_numeric, xa_categorical, ya, ga)
     }
     return tasks, forced_train
 
