@@ -195,7 +195,9 @@ def prepare_tasks(migration_group_col=None):
     gc_cols = ["Core", "Doping", "Doping Ratio(%)", "Shell",
                "Coating and Modification(Ligand and Surface modification chemical)",
                "Diameter(nm)"]
-    gc = c[gc_cols].fillna("NA").astype(str).agg("|".join, axis=1).to_numpy()
+    # Keep a Series here: the audited group-count and membership checks below
+    # use Series.nunique() and Series.isin().
+    gc = c[gc_cols].fillna("NA").astype(str).agg("|".join, axis=1)
 
     # Park rare-cell-line handling: cell lines represented by <=2 distinct
     # nanoparticle formulations are retained in training. Every row sharing
