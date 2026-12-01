@@ -5,7 +5,7 @@ training"), delivered inside the ScienceDirect supplementary ZIP as
 `1-s2.0-S2666534426000061-mmc1.docx`.
 
 Usage:
-    python src/parse_dechakupt.py
+    python parse_dechakupt.py
 
 Input:  data/raw/1-s2.0-S2666534426000061-mmc1.docx
 Output: data/dechakupt_antimicrobial_data.csv
