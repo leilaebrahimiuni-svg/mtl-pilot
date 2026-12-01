@@ -4,7 +4,7 @@ Extract the 1,847-row migration dataset from Vaferi et al. 2025's supplementary 
 the GBR"). https://doi.org/10.1038/s41598-025-92459-x
 
 Usage:
-    python src/parse_vaferi.py
+    python parse_vaferi.py
 
 Input:  data/raw/41598_2025_92459_MOESM1_ESM.pdf
 Output: data/vaferi_migration_data.csv
