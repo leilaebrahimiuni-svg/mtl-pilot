@@ -92,6 +92,19 @@ The `synthesis` grouping sensitivity (x1–x16; 20 groups) also completed, with 
 
 **Not yet reproduced by the current repository workflow.** The 1 December 2026 CI workflow executes the primary revised H1 protocol (20 repeats, exact antimicrobial conditions) and the separate synthesis-profile grouping sensitivity (20 repeats). It does not execute the five one-factor configurations (longer training, wider trunk, sample-size weighting, GradNorm weighting, and task-adapter bias) or generate the 15 task-by-configuration comparisons currently shown in manuscript Table 3. The repository currently contains no versioned script or result artifact that independently reproduces those 15 values. Accordingly, the Table 3 numbers and its Holm adjustment cannot be described as independently verified from this repository at present. They should be retained only if the original configuration-specific scripts, split-level predictions/results, and analysis code can be recovered and rerun; otherwise, remove the unsupported numerical table or replace it with a clearly labelled planned/untested sensitivity analysis. A further configuration mismatch requires resolution: the manuscript describes the first sensitivity as a 2,000-epoch cap and reports selected-epoch summaries under that cap, whereas the current revised H1 script defines `EPOCHS = 1000`. The current CI run therefore cannot reproduce the 2,000-epoch sensitivity row as described. The manuscript's 2,000-epoch wording must not be silently changed to 1,000, nor the code changed to 2,000, without recovering the exact original run configuration and split-level outputs.
 
+## Newly specified sensitivity reruns (not yet executed)
+
+A separate protocol specification has now been added in `SENSITIVITY_PROTOCOL_NEW.md`.
+It defines prospective operational settings for the five one-factor analyses, including
+row-count weighting, GradNorm (alpha = 0.5; separate task-weight optimizer), and a
+parameter-matched additive task-adapter bias. These definitions are explicit choices
+for a new rerun because the original implementation details and split-level outputs
+were not recovered. They must not be represented as the original Table 3 implementation.
+
+**Execution status:** protocol documented; implementation, execution, statistical
+analysis, and comparison with the manuscript's former Table 3 values remain pending.
+No new sensitivity results are claimed by this commit.
+
 ## Scope and limitations
 
 The pilot evaluates hard parameter sharing across three proxy tasks: conventional small-molecule food-contact partitioning, nanoparticle cytotoxicity and AgNP antimicrobial activity. None of the three datasets contains direct nanoparticle migration outcomes. The pilot therefore does not validate a nanoparticle-migration predictor.
