@@ -26,35 +26,68 @@ v = pd.read_csv("data/vaferi_migration_data.csv")
 d = pd.read_csv("data/dechakupt_antimicrobial_data.csv")
 c = pd.read_csv("data/park_cytotoxicity_data.csv")
 
-def parse_ratio_scalar(value):
-    """Accept one numeric percentage only; never silently sum numbers."""
-    if pd.isna(value) or str(value).strip() == "":
-        raise ValueError("Missing Doping Ratio(%) value; resolve before modeling.")
-    s = str(value).strip().replace(",", ".")
-    m = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*%?", s)
-    if not m:
-        raise ValueError(
-            f"Ambiguous Doping Ratio value {value!r}. "
-            "Ranges and ratios require source-specific interpretation."
-        )
-    return float(m.group(1))
+def parse_ratio_scalar(value, doping):
+    """Parse Park's reported dopant ratios using the manuscript's explicit rule.
 
-def make_split(groups, seed):
+    Blank ratio is mapped to 0 only when the Doping field is also blank.
+    Slash-separated components are summed only when their count matches
+    the listed dopant-element count. All other ambiguous values fail closed.
+    """
+    ratio_blank = pd.isna(value) or str(value).strip() == ""
+    doping_blank = pd.isna(doping) or str(doping).strip() == ""
+    if ratio_blank:
+        if doping_blank:
+            return 0.0
+        raise ValueError("Blank Doping Ratio with nonblank Doping; source review required.")
+
+    s = str(value).strip().replace(",", ".")
+    scalar = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*%?", s)
+    if scalar:
+        return float(scalar.group(1))
+
+    if "/" in s:
+        components = [part.strip() for part in s.split("/")]
+        if not all(re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*%?", x)
+                   for x in components):
+            raise ValueError(f"Unparseable Doping Ratio components: {value!r}")
+        dopant_text = str(doping).strip()
+        # Park uses concatenated element symbols (e.g., AgAuPtPd) and,
+        # in some rows, slash-separated symbols (e.g., Ag/Cu/Co).
+        elements = (dopant_text.split("/") if "/" in dopant_text
+                    else re.findall(r"[A-Z][a-z]?", dopant_text))
+        if len(components) != len(elements):
+            raise ValueError(
+                f"Ratio component count ({len(components)}) does not match "
+                f"dopant element count ({len(elements)}): {doping!r}, {value!r}"
+            )
+        return float(sum(float(re.sub(r"%$", "", x).strip()) for x in components))
+
+    raise ValueError(f"Ambiguous Doping Ratio value {value!r}; source review required.")
+
+def make_split(groups, seed, forced_train_groups=None):
     rng = np.random.RandomState(seed)
-    unique = np.asarray(sorted(set(map(str, groups))))
-    unique = unique[rng.permutation(len(unique))]
-    n = len(unique)
-    n_test = max(1, int(round(.15 * n)))
-    n_val = max(1, int(round(.15 * n)))
-    test_groups = set(unique[:n_test])
-    val_groups = set(unique[n_test:n_test+n_val])
-    train_mask = np.array([str(x) not in test_groups | val_groups for x in groups])
+    forced_train_groups = set(map(str, forced_train_groups or []))
+    all_groups = set(map(str, groups))
+    unknown_forced = forced_train_groups - all_groups
+    if unknown_forced:
+        raise ValueError(f"Forced-training groups absent from data: {sorted(unknown_forced)[:5]}")
+    eligible = np.asarray(sorted(all_groups - forced_train_groups))
+    eligible = eligible[rng.permutation(len(eligible))]
+    n_test = max(1, int(round(.15 * len(eligible))))
+    n_val = max(1, int(round(.15 * len(eligible))))
+    if n_test + n_val >= len(eligible):
+        raise ValueError("Too few eligible groups after forced-training reservation.")
+    test_groups = set(eligible[:n_test])
+    val_groups = set(eligible[n_test:n_test+n_val])
+    train_groups = forced_train_groups | (set(eligible) - test_groups - val_groups)
+    train_mask = np.array([str(x) in train_groups for x in groups])
     val_mask = np.array([str(x) in val_groups for x in groups])
     test_mask = np.array([str(x) in test_groups for x in groups])
     return train_mask, val_mask, test_mask, {
-        "n_groups_total": n, "n_groups_train": len(unique)-len(test_groups)-len(val_groups),
-        "n_groups_validation": len(val_groups), "n_groups_test": len(test_groups),
-        "test_train_group_ratio": len(test_groups) / max(1, len(unique)-len(test_groups)-len(val_groups))
+        "n_groups_total": len(all_groups), "n_groups_forced_train": len(forced_train_groups),
+        "n_groups_train": len(train_groups), "n_groups_validation": len(val_groups),
+        "n_groups_test": len(test_groups),
+        "test_train_group_ratio": len(test_groups) / max(1, len(train_groups))
     }
 
 def fit_transform_features(frame, numeric_cols, categorical_cols, train_mask):
@@ -95,21 +128,37 @@ def prepare_tasks(migration_group_col=None):
     gm = v[migration_group_col].fillna("NA").astype(str).to_numpy()
     ym = pd.to_numeric(v["target_logK"], errors="raise").to_numpy(float)
 
-    # Cytotoxicity: ambiguous/missing ratios deliberately stop execution.
+    # Cytotoxicity: apply the manuscript's documented ratio rule.
     c_numeric = c.copy()
-    c_numeric["__doping_ratio_numeric"] = c["Doping Ratio(%)"].map(parse_ratio_scalar)
+    c_numeric["__doping_ratio_numeric"] = [
+        parse_ratio_scalar(ratio, doping)
+        for ratio, doping in zip(c["Doping Ratio(%)"], c["Doping"])
+    ]
     yc = pd.to_numeric(c["pIC50"], errors="raise").to_numpy(float)
     gc_cols = ["Core", "Doping", "Doping Ratio(%)", "Shell",
                "Coating and Modification(Ligand and Surface modification chemical)",
                "Diameter(nm)"]
     gc = c[gc_cols].fillna("NA").astype(str).agg("|".join, axis=1).to_numpy()
 
+    # Park rare-cell-line handling: cell lines represented by <=2 distinct
+    # nanoparticle formulations are retained in training. Every row sharing
+    # any of those formulations is forced into training to prevent leakage.
+    cell_form_counts = pd.DataFrame({
+        "cell": c["Cell-identification"].fillna("NA").astype(str),
+        "formulation": gc
+    }).groupby("cell")["formulation"].nunique()
+    rare_cells = set(cell_form_counts[cell_form_counts <= 2].index)
+    rare_formulations = set(c.loc[
+        c["Cell-identification"].fillna("NA").astype(str).isin(rare_cells), gc_cols
+    ].fillna("NA").astype(str).agg("|".join, axis=1))
+    forced_train = {"cytotoxicity": rare_formulations}
+
     xa_cols = [f"x{i}" for i in range(1, 22)]
     Xa = d[xa_cols].apply(pd.to_numeric, errors="raise").to_numpy(float)
     ya = pd.to_numeric(d["y"], errors="raise").to_numpy(float)
     ga = d[xa_cols].astype(str).agg("|".join, axis=1).to_numpy()
 
-    return {
+    tasks = {
         "migration": (v, ["etoh_eq", "logKow", "temp"], ["material_code"], ym, gm),
         "cytotoxicity": (c_numeric, ["Diameter(nm)", "__doping_ratio_numeric"],
             ["Core", "Doping", "Shell", "Coating and Modification(Ligand and Surface modification chemical)",
@@ -117,6 +166,7 @@ def prepare_tasks(migration_group_col=None):
              "Cell-tissue-organ-origin"], yc, gc),
         "antimicrobial": (d, xa_cols, [], ya, ga)
     }
+    return tasks, forced_train
 
 def lin_init(rng, i, o):
     b = 1 / np.sqrt(i)
@@ -173,10 +223,14 @@ def gradcheck_all():
                 worst=max(worst,abs((plus-minus)/2e-6-g[ix]))
     return worst
 
-def run_split(seed, task_specs):
+def run_split(seed, task_specs, forced_train_by_task=None):
     split_info={}; prepared={}
+    forced_train_by_task = forced_train_by_task or {}
     for name,(frame,num_cols,cat_cols,y,groups) in task_specs.items():
-        tr,va,te,info=make_split(groups,SEEDS_OFFSET+seed)
+        tr,va,te,info=make_split(
+            groups, SEEDS_OFFSET+seed,
+            forced_train_groups=forced_train_by_task.get(name, set())
+        )
         split_info[name]=info
         X=fit_transform_features(frame,num_cols,cat_cols,tr)
         ym=float(y[tr].mean()); ys=float(y[tr].std())
@@ -249,11 +303,12 @@ def run_split(seed, task_specs):
     return out
 
 if __name__=="__main__":
-    specs=prepare_tasks()
+    specs, forced_train_by_task = prepare_tasks()
     print("gradient check max absolute difference:",gradcheck_all())
+    print("forced training groups:", {k: len(v) for k,v in forced_train_by_task.items()})
     results=[]
     for seed in range(NSPLIT):
-        r=run_split(seed,specs); results.append(r)
+        r=run_split(seed,specs,forced_train_by_task); results.append(r)
         print(seed,{t:(round(r["single"][t],4),round(r["multi"][t],4)) for t in specs},flush=True)
     with open("results/results_manuscript_protocol_revised.json","w") as f:
         json.dump(results,f,indent=2)
