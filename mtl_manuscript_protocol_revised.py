@@ -16,13 +16,23 @@ Key changes:
 Run from repository root:
     python mtl_manuscript_protocol_revised.py [number_of_splits]
 """
-import json, re, sys, warnings
+import argparse, json, re, sys, warnings
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor
 
 H, D, EPOCHS, LR, WD = 16, 24, 1000, 1e-3, 1e-4
-NSPLIT = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+def parse_args():
+    parser = argparse.ArgumentParser(description="Run the revised H1 proxy-task protocol.")
+    parser.add_argument("n_splits", nargs="?", type=int, default=20)
+    parser.add_argument("--antimicrobial-grouping", choices=["exact", "synthesis"], default="exact",
+                        help="Group by identical 21-feature conditions (exact) or x1-x16 synthesis profile.")
+    return parser.parse_args()
+
+ARGS = parse_args()
+NSPLIT = ARGS.n_splits
+if NSPLIT < 2:
+    raise ValueError("At least two repeated splits are required for inferential analysis.")
 SEEDS_OFFSET = 1000
 
 v = pd.read_csv("data/vaferi_migration_data.csv")
@@ -142,10 +152,21 @@ def audit_park_inputs(frame):
         parse_ratio_scalar(ratio, doping)
         for ratio, doping in zip(frame["Doping Ratio(%)"], frame["Doping"])
     ]
+    formulation_cols = [
+        "Core", "Doping", "Shell",
+        "Coating and Modification(Ligand and Surface modification chemical)",
+        "Diameter(nm)"
+    ]
+    raw_group = frame[formulation_cols].fillna("NA").astype(str).agg("|".join, axis=1)
+    raw_group = raw_group + "|" + frame["Doping Ratio(%)"].fillna("NA").astype(str)
+    canonical_group = frame[formulation_cols].fillna("NA").astype(str).agg("|".join, axis=1)
+    canonical_group = canonical_group + "|" + pd.Series(parsed, index=frame.index).map(lambda x: f"{x:.12g}")
     return {"rows": len(frame), "cell_lines": int(n_cells),
             "paired_blank_doping_ratio": 370, "slash_ratio_rows": int(slash_rows),
             "parsed_ratio_min": float(np.min(parsed)),
-            "parsed_ratio_max": float(np.max(parsed))}
+            "parsed_ratio_max": float(np.max(parsed)),
+            "raw_formulation_groups": int(raw_group.nunique()),
+            "canonical_ratio_formulation_groups": int(canonical_group.nunique())}
 
 
 def prepare_tasks(migration_group_col=None):
@@ -200,7 +221,10 @@ def prepare_tasks(migration_group_col=None):
     xa_numeric = [f"x{i}" for i in list(range(1, 7)) + [17, 18]]
     xa_categorical = [f"x{i}" for i in list(range(7, 17)) + [19, 20, 21]]
     ya = pd.to_numeric(d["y"], errors="raise").to_numpy(float)
-    ga = d[[f"x{i}" for i in range(1, 22)]].astype(str).agg("|".join, axis=1).to_numpy()
+    antimicrobial_group_cols = ([f"x{i}" for i in range(1, 17)]
+                                if ARGS.antimicrobial_grouping == "synthesis"
+                                else [f"x{i}" for i in range(1, 22)])
+    ga = d[antimicrobial_group_cols].astype(str).agg("|".join, axis=1).to_numpy()
 
     tasks = {
         "migration": (v, ["etoh_eq", "logKow", "temp"], ["material_code"], ym, gm),
@@ -355,7 +379,11 @@ if __name__=="__main__":
     for seed in range(NSPLIT):
         r=run_split(seed,specs,forced_train_by_task)
         r["park_preprocessing_audit"] = park_audit
+        r["antimicrobial_grouping"] = ARGS.antimicrobial_grouping
         results.append(r)
         print(seed,{t:(round(r["single"][t],4),round(r["multi"][t],4)) for t in specs},flush=True)
-    with open("results/results_manuscript_protocol_revised.json","w") as f:
+    output_suffix = "" if ARGS.antimicrobial_grouping == "exact" else "_synthesis_grouped"
+    output_path = f"results/results_manuscript_protocol_revised{output_suffix}.json"
+    with open(output_path,"w") as f:
         json.dump(results,f,indent=2)
+    print("Saved:", output_path)
