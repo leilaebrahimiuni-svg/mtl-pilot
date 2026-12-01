@@ -382,6 +382,8 @@ if __name__=="__main__":
         r["antimicrobial_grouping"] = ARGS.antimicrobial_grouping
         results.append(r)
         print(seed,{t:(round(r["single"][t],4),round(r["multi"][t],4)) for t in specs},flush=True)
+    from pathlib import Path
+    Path("results").mkdir(parents=True, exist_ok=True)
     output_suffix = "" if ARGS.antimicrobial_grouping == "exact" else "_synthesis_grouped"
     output_path = f"results/results_manuscript_protocol_revised{output_suffix}.json"
     with open(output_path,"w") as f:
