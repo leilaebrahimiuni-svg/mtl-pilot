@@ -65,14 +65,18 @@ The current original script writes `results/results_manuscript_protocol.json`; t
 
 ## Run the revised H1 protocol (separate, not yet validated against the manuscript)
 
-The revised scripts use a separate preprocessing and checkpoint-selection procedure. They are kept separate so that the original protocol and its outputs are not overwritten.
+The revised scripts use a separate preprocessing and checkpoint-selection procedure. They are kept separate so that the original protocol and its outputs are not overwritten. The revised protocol supports two antimicrobial grouping modes: `exact` (all 21 experimental inputs; 122 groups) and `synthesis` (x1-x16; 20 groups).
 
 ```bash
 python mtl_manuscript_protocol_revised.py 20
 python analyze_results_revised.py
+
+# Optional sensitivity: hold out complete synthesis profiles
+python mtl_manuscript_protocol_revised.py 20 --antimicrobial-grouping synthesis
+python analyze_results_revised.py results/results_manuscript_protocol_revised_synthesis_grouped.json
 ```
 
-The revised protocol writes `results/results_manuscript_protocol_revised.json`; the revised analysis script reads it and writes `results/summary_statistics_revised.json`.
+The revised protocol creates `results/` if needed and writes `results/results_manuscript_protocol_revised.json`; the revised analysis script reads it and writes `results/summary_statistics_revised.json`. For synthesis grouping, the run and analyzer use the separate `*_synthesis_grouped.json` files.
 
 **Park preprocessing and split logic (revised on this audit branch):** the revised script now maps a blank `Doping Ratio(%)` to 0 only when `Doping` is also blank; parses slash-separated ratios only when the component count matches the listed dopant-element count; and reserves all formulations associated with cell lines represented by at most two formulations for training. Inspection of the Park source spreadsheet confirmed 637 rows, 110 cell lines, 370 jointly blank `Doping`/`Doping Ratio(%)` entries, 49 slash-separated ratio rows, 387 formulation groups, 68 rare cell lines (89 rows), 58 formulations associated with those rare lines (132 rows total), and no mismatched slash-component counts. The revised code also now treats Dechakupt `x7`–`x16` and `x19`–`x21` as categorical features, rather than coercing all 21 predictors to numeric values. These changes align the implementation with the preprocessing and feature-type descriptions in the manuscript/README, but they have **not yet been executed end-to-end** against all three extracted datasets or shown to reproduce the manuscript's H1 results.
 
@@ -80,7 +84,7 @@ The revised protocol writes `results/results_manuscript_protocol_revised.json`; 
 
 The pilot evaluates hard parameter sharing across three proxy tasks: conventional small-molecule food-contact partitioning, nanoparticle cytotoxicity and AgNP antimicrobial activity. None of the three datasets contains direct nanoparticle migration outcomes. The pilot therefore does not validate a nanoparticle-migration predictor.
 
-The pilot does not implement the proposed direct-migration physics penalty. Conformal calibration and active learning are not part of the H1 experiment. The revised H1 script is a separate protocol revision and has not yet been shown to reproduce the H1 values in the latest manuscript. The analyses are internal repeated hold-out tests, not external validation.
+The pilot does not implement the proposed direct-migration physics penalty. Conformal calibration and active learning are not part of the H1 experiment. The revised H1 script is a separate protocol revision and has not yet been executed end-to-end on all three source tables or shown to reproduce the H1 values in the latest manuscript. Park formulation grouping deliberately preserves the raw ratio strings used for the manuscript's 387 groups; numeric canonicalisation of the ratio values yields 383 groups, so the grouping convention must remain explicit. The analyses are internal repeated hold-out tests, not external validation.
 
 ## License
 
