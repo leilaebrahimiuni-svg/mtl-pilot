@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: h1-revised-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   extraction-and-smoke:
     runs-on: ubuntu-latest
