@@ -293,7 +293,7 @@ def clone_params(obj):
     return {k:x.copy() for k,x in obj.items()}
 
 def gradcheck_all():
-    rng=np.random.RandomState(0); tp=init_task(rng,5); tr=init_trunk(rng)
+    rng=np.random.RandomState(0); tp=init_task(rng,5,adapter=True); tr=init_trunk(rng)
     X=rng.randn(7,5); y=rng.randn(7)
     def loss():
         o,_=fwd(tp,tr,X); return np.mean((o-y)**2)
@@ -434,7 +434,10 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
 
 if __name__=="__main__":
     specs, forced_train_by_task, park_audit = prepare_tasks()
-    print("gradient check max absolute difference:",gradcheck_all())
+    gradient_error=gradcheck_all()
+    print("gradient check max absolute difference:",gradient_error)
+    if not np.isfinite(gradient_error) or gradient_error > 1e-5:
+        raise RuntimeError(f"Backpropagation gradient check failed: {gradient_error}")
     print("Park preprocessing audit:", park_audit)
     print("forced training groups:", {k: len(v) for k,v in forced_train_by_task.items()})
     results=[]
