@@ -16,7 +16,7 @@ Key changes:
 Run from repository root:
     python mtl_manuscript_protocol_revised.py [number_of_splits]
 """
-import argparse, json, re, sys, warnings
+import argparse, json, re, sys, warnings, hashlib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor
@@ -106,7 +106,9 @@ def make_split(groups, seed, forced_train_groups=None):
         "n_groups_total": len(all_groups), "n_groups_forced_train": len(forced_train_groups),
         "n_groups_train": len(train_groups), "n_groups_validation": len(val_groups),
         "n_groups_test": len(test_groups),
-        "train_groups": sorted(train_groups), "validation_groups": sorted(val_groups), "test_groups": sorted(test_groups),
+        "train_group_hashes": sorted(hashlib.sha256(x.encode()).hexdigest() for x in train_groups),
+        "validation_group_hashes": sorted(hashlib.sha256(x.encode()).hexdigest() for x in val_groups),
+        "test_group_hashes": sorted(hashlib.sha256(x.encode()).hexdigest() for x in test_groups),
         "test_train_group_ratio": len(test_groups) / max(1, len(train_groups))
     }
 
@@ -358,9 +360,8 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
         test_rmse=float(np.sqrt(np.mean((test_pred*dd["ys"]+dd["ym"]-dd["yte"])**2)))
         out["single"][name]=test_rmse; out["best_epoch"]["single"][name]=best_epoch
         out.setdefault("test_predictions",{}).setdefault("single",{})[name]=(test_pred*dd["ys"]+dd["ym"]).tolist()
-        out.setdefault("test_actual",{})[name]=dd["yte"].tolist()
         out.setdefault("test_row_indices",{})[name]=dd["test_row_indices"]
-        out.setdefault("test_group_ids",{})[name]=[str(g) for g in np.asarray(task_specs[name][4])[dd["test_row_indices"]]]
+        out.setdefault("test_group_hashes",{})[name]=[hashlib.sha256(str(g).encode()).hexdigest() for g in np.asarray(task_specs[name][4])[dd["test_row_indices"]]]
 
     # Multi-task model: one shared checkpoint selected by mean standardized val RMSE.
     rng=np.random.RandomState(seed*10+9)
