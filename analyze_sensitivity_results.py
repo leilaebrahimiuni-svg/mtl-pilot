@@ -68,15 +68,18 @@ for config in CONFIGS:
         if config=="sample_size":
             n=np.asarray([row["split_info"][t]["n_train_rows"] for t in TASKS],float)
             expected=3.0*n/n.sum()
-            if not np.allclose(row["task_weights_final"],expected,rtol=1e-8,atol=1e-8):
-                raise ValueError(f"{path} split {i}: sample-size task weights do not match training-row counts")
+            if not np.allclose(row["task_weights_at_best_epoch"],expected,rtol=1e-8,atol=1e-8):
+                raise ValueError(f"{path} split {i}: selected-checkpoint sample-size weights do not match training-row counts")
         elif config=="gradnorm":
             if len(row.get("gradnorm_log",[]))!=1000:
                 raise ValueError(f"{path} split {i}: GradNorm log must contain 1000 epochs")
-            weights=np.asarray(row["task_weights_final"],float)
-            if not np.isfinite(weights).all() or np.any(weights<=0) or not np.isclose(weights.sum(),3.0):
-                raise ValueError(f"{path} split {i}: invalid final GradNorm weights")
-        elif not np.allclose(row["task_weights_final"],np.ones(3)):
+            weights=np.asarray(row["task_weights_at_best_epoch"],float)
+            final_weights=np.asarray(row["task_weights_final"],float)
+            if (not np.isfinite(weights).all() or np.any(weights<=0) or not np.isclose(weights.sum(),3.0)
+                    or not np.isfinite(final_weights).all() or np.any(final_weights<=0) or not np.isclose(final_weights.sum(),3.0)):
+                raise ValueError(f"{path} split {i}: invalid GradNorm task weights")
+        elif (not np.allclose(row["task_weights_final"],np.ones(3))
+                or not np.allclose(row["task_weights_at_best_epoch"],np.ones(3))):
             raise ValueError(f"{path} split {i}: equal-weight configuration has non-unit task weights")
     all_results[config]={}
     for task in TASKS:
