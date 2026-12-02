@@ -24,6 +24,12 @@ All Python scripts are stored in the repository root (the top-level directory), 
 | Antimicrobial proxy | Dechakupt et al. (2026), *Biomaterials and Biosystems* 21, 100132, https://doi.org/10.1016/j.bbiosy.2026.100132 | `1-s2.0-S2666534426000061-mmc1.docx` |
 | Cytotoxicity proxy | Park et al. (2025), *ACS Nanoscience Au* 5, 344–352, https://doi.org/10.1021/acsnanoscienceau.5c00035 | `ng5c00035_si_002.xlsx` |
 
+## Reproducibility and licensing records
+
+- `REPRODUCIBILITY.md`: commands, observed CI environment, source checksums, result verification and release gates.
+- `SOURCE_DATA_LICENSES.md`: publisher-by-publisher licence evidence and redistribution restrictions.
+- `requirements-ci-lock.txt`: exact package versions observed in the successful primary H1 CI run.
+
 ## Requirements
 
 Use Python 3.12 (the original run log reports Python 3.12.3). Install the packages with:
