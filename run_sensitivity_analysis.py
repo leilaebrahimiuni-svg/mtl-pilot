@@ -368,7 +368,7 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
     rng=np.random.RandomState(seed*10+9)
     tps={name:init_task(rng,prepared[name]["Xtr"].shape[1],adapter=USE_ADAPTER) for name in order}
     trunk=init_trunk(rng); opt=Adam()
-    best_aggregate=float("inf"); best_epoch=0; best_tps=None; best_trunk=None
+    best_aggregate=float("inf"); best_epoch=0; best_tps=None; best_trunk=None; best_task_weights=None
     task_weights=np.ones(len(order),dtype=float)
     initial_losses=None
     weight_m=np.zeros(len(order)); weight_v=np.zeros(len(order)); weight_t=0
@@ -418,9 +418,11 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
             best_aggregate=aggregate; best_epoch=epoch+1
             best_tps={name:clone_params(tp) for name,tp in tps.items()}
             best_trunk=clone_params(trunk)
+            best_task_weights=task_weights.copy()
     out["best_epoch"]["multi"]["shared"]=best_epoch
     if SENSITIVITY_CONFIG=="gradnorm": out["gradnorm_log"]=gradnorm_log
     out["task_weights_final"]=task_weights.tolist()
+    out["task_weights_at_best_epoch"]=best_task_weights.tolist()
     for name in order:
         dd=prepared[name]
         pred,_=fwd(best_tps[name],best_trunk,dd["Xte"])
