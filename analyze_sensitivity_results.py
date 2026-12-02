@@ -23,11 +23,11 @@ all_results={}
 pvals=[]; keys=[]
 reference_splits=None
 expected_params={
-    "long_training":{"epoch_cap":2000,"trunk_width_1":16,"trunk_width_2":24},
-    "wide_trunk":{"epoch_cap":1000,"trunk_width_1":48,"trunk_width_2":48},
-    "sample_size":{"epoch_cap":1000,"trunk_width_1":16,"trunk_width_2":24},
-    "gradnorm":{"epoch_cap":1000,"trunk_width_1":16,"trunk_width_2":24},
-    "task_adapter":{"epoch_cap":1000,"trunk_width_1":16,"trunk_width_2":24}
+    "long_training":{"epoch_cap":2000,"task_encoder_width":16,"shared_trunk_width":24,"shared_trunk_layers":[24,24]},
+    "wide_trunk":{"epoch_cap":1000,"task_encoder_width":16,"shared_trunk_width":48,"shared_trunk_layers":[48,48]},
+    "sample_size":{"epoch_cap":1000,"task_encoder_width":16,"shared_trunk_width":24,"shared_trunk_layers":[24,24]},
+    "gradnorm":{"epoch_cap":1000,"task_encoder_width":16,"shared_trunk_width":24,"shared_trunk_layers":[24,24]},
+    "task_adapter":{"epoch_cap":1000,"task_encoder_width":16,"shared_trunk_width":24,"shared_trunk_layers":[24,24]}
 }
 for config in CONFIGS:
     path=Path(f"results/sensitivity_{config}.json")
@@ -51,6 +51,13 @@ for config in CONFIGS:
         for key,value in expected_params[config].items():
             if params.get(key)!=value:
                 raise ValueError(f"{path} split {i}: unexpected {key}={params.get(key)!r}; expected {value!r}")
+        adapter_expected=(config=="task_adapter")
+        if params.get("task_adapter")!=adapter_expected or params.get("task_adapter_bias_dim")!=(24 if adapter_expected else 0):
+            raise ValueError(f"{path} split {i}: task-adapter implementation metadata mismatch")
+        if params.get("sample_size_weighting")!=(config=="sample_size"):
+            raise ValueError(f"{path} split {i}: sample-size weighting metadata mismatch")
+        if config=="gradnorm" and (params.get("gradnorm_alpha")!=0.5 or params.get("gradnorm_weight_optimizer_lr")!=0.025):
+            raise ValueError(f"{path} split {i}: GradNorm hyperparameter metadata mismatch")
         for task in TASKS:
             ntest=row["split_info"][task]["n_test_rows"]
             if len(row["test_row_indices"][task])!=ntest:
