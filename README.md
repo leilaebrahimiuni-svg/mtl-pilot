@@ -82,7 +82,7 @@ The revised protocol creates `results/` if needed and writes `results/results_ma
 
 **Dechakupt grouping definition checked against the source article:** Table 1 of Dechakupt et al. identifies `x1`–`x16` as AgNP synthesis features and `x17`–`x21` as ZOI-test features. Specifically, `x1`–`x6` are numerical synthesis settings (duration, capping-agent concentration, temperature, synthesis scale, precursor concentration, and reducing-agent quantity); `x7`–`x16` are categorical synthesis settings (synthesis steps, external energy, stirring, capping-agent class and identity, reagent order, treatment, reducing-agent source, reducing-agent class and identity). The five ZOI-test variables are exposure dose (`x17`), exposure duration (`x18`), microbial species (`x19`), culture medium (`x20`), and microorganism type (`x21`). The revised parser preserves the source's numeric-coded categorical columns as categorical inputs; the model's numeric/categorical feature lists match this published classification. The synthesis-profile sensitivity therefore groups by the 16 synthesis-setting variables and allows ZOI-test conditions to vary within a synthesis profile. This is a deliberately stricter held-out-profile test, but it leaves only 20 unique profiles (three test profiles per repeat on average), so its estimate is imprecise.
 
-**Park preprocessing and split logic (revised on this audit branch):** the revised script maps a blank `Doping Ratio(%)` to 0 only when `Doping` is also blank; parses slash-separated ratios only when the component count matches the listed dopant-element count; and reserves all formulations associated with cell lines represented by at most two formulations for training. Inspection of the Park source spreadsheet confirmed 637 rows, 110 cell lines, 370 jointly blank `Doping`/`Doping Ratio(%)` entries, 49 slash-separated ratio rows, 387 raw formulation groups, 68 rare cell lines (89 rows), 58 formulations associated with those rare lines (132 rows total), and no mismatched slash-component counts. The revised code treats Dechakupt `x7`–`x16` and `x19`–`x21` as categorical features and the remaining specified inputs as numeric. Workflow run `46933676083` completed source extraction, structural checks, compilation and the primary 20-repeat exact-condition H1 analysis successfully. Its uploaded artifact contains the exact-condition JSON results, summary statistics, Python/package environment and SHA-256 hashes for the three supplementary inputs. The synthesis-profile sensitivity step was cancelled in the initial attempt and is being rerun as a separate job; the artifact from the initial attempt does not contain synthesis-profile outputs. The synthesis-grouping values shown below are retained as previously reported project-run results but are not contained in this artifact and remain subject to re-archiving and independent file-level verification.
+**Park preprocessing and split logic (revised on this audit branch):** the revised script maps a blank `Doping Ratio(%)` to 0 only when `Doping` is also blank; parses slash-separated ratios only when the component count matches the listed dopant-element count; and reserves all formulations associated with cell lines represented by at most two formulations for training. Inspection of the Park source spreadsheet confirmed 637 rows, 110 cell lines, 370 jointly blank `Doping`/`Doping Ratio(%)` entries, 49 slash-separated ratio rows, 387 raw formulation groups, 68 rare cell lines (89 rows), 58 formulations associated with those rare lines (132 rows total), and no mismatched slash-component counts. The revised code treats Dechakupt `x7`–`x16` and `x19`–`x21` as categorical features and the remaining specified inputs as numeric. Workflow run `46933676083` completed source extraction, structural checks, compilation and the primary 20-repeat exact-condition H1 analysis successfully. Its uploaded artifact contains the exact-condition JSON results, summary statistics, Python/package environment and SHA-256 hashes for the three supplementary inputs. The earlier workflow artifact does not contain synthesis-profile outputs. A separate synthesis-grouping workflow job is now defined in the updated audit-branch workflow; its new run and artifact must complete successfully before synthesis results are treated as reproduced. Values reported in earlier project notes remain provisional until their matching split-level JSON and summary are regenerated and independently checked.
 
 ### Results from the successful 20-repeat CI run (1 December 2026)
 
@@ -94,18 +94,25 @@ For the `exact` antimicrobial grouping (122 groups), the revised run returned th
 
 **Not yet reproduced by the current repository workflow.** The archived 2 December 2026 CI artifact confirms the primary revised H1 protocol (20 repeats, exact antimicrobial conditions). Although the workflow definition includes a separate synthesis-profile grouping step, the archived artifact does not contain its output; that step is therefore not verified by this run. The workflow does not execute the five one-factor configurations (longer training, wider trunk, sample-size weighting, GradNorm weighting, and task-adapter bias) or generate the 15 task-by-configuration comparisons currently shown in manuscript Table 3. The repository currently contains no versioned script or result artifact that independently reproduces those 15 values. Accordingly, the Table 3 numbers and its Holm adjustment cannot be described as independently verified from this repository at present. They should be retained only if the original configuration-specific scripts, split-level predictions/results, and analysis code can be recovered and rerun; otherwise, remove the unsupported numerical table or replace it with a clearly labelled planned/untested sensitivity analysis. A further configuration mismatch requires resolution: the manuscript describes the first sensitivity as a 2,000-epoch cap and reports selected-epoch summaries under that cap, whereas the current revised H1 script defines `EPOCHS = 1000`. The current CI run therefore cannot reproduce the 2,000-epoch sensitivity row as described. The manuscript's 2,000-epoch wording must not be silently changed to 1,000, nor the code changed to 2,000, without recovering the exact original run configuration and split-level outputs.
 
-## Newly specified sensitivity reruns (not yet executed)
+## Newly specified sensitivity reruns (prospective; execution pending)
 
-A separate protocol specification has now been added in `SENSITIVITY_PROTOCOL_NEW.md`.
-It defines prospective operational settings for the five one-factor analyses, including
-row-count weighting, GradNorm (alpha = 0.5; separate task-weight optimizer), and a
-parameter-matched additive task-adapter bias. These definitions are explicit choices
-for a new rerun because the original implementation details and split-level outputs
-were not recovered. They must not be represented as the original Table 3 implementation.
+The protocol in `SENSITIVITY_PROTOCOL_NEW.md` defines five one-factor analyses using
+20 fixed split seeds (1000–1019), matched single-task comparators, per-split test
+predictions, selected epochs, and a single Holm family across all 15 task-by-configuration
+tests. These are newly specified operational definitions, not a reconstruction of the
+historical Table 3 implementation.
 
-**Execution status:** protocol documented; implementation, execution, statistical
-analysis, and comparison with the manuscript's former Table 3 values remain pending.
-No new sensitivity results are claimed by this commit.
+The new `run_sensitivity_analysis.py` runner implements the five configurations:
+`long_training`, `wide_trunk`, `sample_size`, `gradnorm`, and `task_adapter`.
+It records the configuration, group split memberships, test row indices, test group
+identifiers, predictions, actual values, selected epochs, and (for GradNorm) epoch-level
+task weights and shared-trunk gradient norms. `analyze_sensitivity_results.py` combines
+the 15 dependence-corrected Nadeau–Bengio tests and applies one Holm correction family.
+The GitHub Actions workflow now defines a five-configuration matrix and a pooled analysis
+job. The code and workflow have been committed, but no successful run/artifacts have yet
+been verified. Do not cite numerical sensitivity results until all five jobs and the
+pooled analysis complete and their artifacts are checked. These prospective results
+must not be described as reproducing the former Table 3.
 
 ## Scope and limitations
 
