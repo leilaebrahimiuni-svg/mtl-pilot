@@ -358,18 +358,49 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
     tps={name:init_task(rng,prepared[name]["Xtr"].shape[1],adapter=USE_ADAPTER) for name in order}
     trunk=init_trunk(rng); opt=Adam()
     best_aggregate=float("inf"); best_epoch=0; best_tps=None; best_trunk=None
+    task_weights=np.ones(len(order),dtype=float)
+    initial_losses=None
+    weight_m=np.zeros(len(order)); weight_v=np.zeros(len(order)); weight_t=0
+    gradnorm_log=[]
     for epoch in range(EPOCHS):
+        losses=[]; shared_norms=[]
+        caches={}
+        for name in order:
+            dd=prepared[name]
+            pred,cache=fwd(tps[name],trunk,dd["Xtr"])
+            gt,gtr=bwd(tps[name],trunk,cache,pred,dd["ytr"])
+            caches[name]=(gt,gtr)
+            losses.append(float(np.mean((pred-dd["ytr"])**2)))
+            shared_norms.append(float(np.sqrt(sum(np.sum(g*g) for g in gtr.values()))))
+        losses=np.asarray(losses); shared_norms=np.asarray(shared_norms)
+        if initial_losses is None: initial_losses=np.maximum(losses.copy(),1e-12)
+        if SENSITIVITY_CONFIG=="sample_size":
+            row_counts=np.asarray([len(prepared[name]["ytr"]) for name in order],dtype=float)
+            task_weights=3.0*row_counts/row_counts.sum()
+        elif SENSITIVITY_CONFIG=="gradnorm":
+            relative=(losses/initial_losses)
+            relative=relative/np.mean(relative)
+            weighted_norms=task_weights*shared_norms
+            target=np.mean(weighted_norms)*(relative**0.5)
+            grad_w=np.sign(weighted_norms-target)*shared_norms
+            weight_t+=1
+            weight_m=.9*weight_m+.1*grad_w
+            weight_v=.999*weight_v+.001*(grad_w**2)
+            update=.025*(weight_m/(1-.9**weight_t))/(np.sqrt(weight_v/(1-.999**weight_t))+1e-8)
+            task_weights=np.maximum(task_weights-update,1e-6)
+            task_weights*=3.0/task_weights.sum()
         shared_grads={key:np.zeros_like(val) for key,val in trunk.items()}
         params={}; grads={}
-        for name in order:
-            dd=prepared[name]; pred,cache=fwd(tps[name],trunk,dd["Xtr"])
-            gt,gtr=bwd(tps[name],trunk,cache,pred,dd["ytr"])
+        for i,name in enumerate(order):
+            gt,gtr=caches[name]; weight=float(task_weights[i])
             for key,val in gt.items():
-                params[(name,key)]=tps[name][key]; grads[(name,key)]=val
-            for key,val in gtr.items(): shared_grads[key]+=val
+                params[(name,key)]=tps[name][key]; grads[(name,key)]=weight*val
+            for key,val in gtr.items(): shared_grads[key]+=weight*val
         for key,val in trunk.items():
             params[("shared",key)]=val; grads[("shared",key)]=shared_grads[key]
         opt.step(params,grads)
+        if SENSITIVITY_CONFIG=="gradnorm":
+            gradnorm_log.append({"epoch":epoch+1,"weights":task_weights.tolist(),"shared_gradient_norms":shared_norms.tolist()})
         val_scores=[rmse_scaled(name,tps[name],trunk,"va") for name in order]
         aggregate=float(np.mean(val_scores))
         if aggregate<best_aggregate:
@@ -377,6 +408,8 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
             best_tps={name:clone_params(tp) for name,tp in tps.items()}
             best_trunk=clone_params(trunk)
     out["best_epoch"]["multi"]["shared"]=best_epoch
+    if SENSITIVITY_CONFIG=="gradnorm": out["gradnorm_log"]=gradnorm_log
+    out["task_weights_final"]=task_weights.tolist()
     for name in order:
         dd=prepared[name]
         pred,_=fwd(best_tps[name],best_trunk,dd["Xte"])
