@@ -82,3 +82,111 @@ jobs:
             results/source-inputs-synthesis.sha256
           if-no-files-found: error
           retention-days: 90
+
+  sensitivity-reruns:
+    name: Sensitivity — ${{ matrix.config }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        config: [long_training, wide_trunk, sample_size, gradnorm, task_adapter]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install extraction tools and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils pandoc
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          mkdir -p results data/raw
+          python --version > results/runtime-environment-${{ matrix.config }}.txt
+          pip freeze >> results/runtime-environment-${{ matrix.config }}.txt
+
+      - name: Compile runner and analyzers
+        run: |
+          python -m py_compile parse_vaferi.py parse_park.py parse_dechakupt.py run_sensitivity_analysis.py analyze_sensitivity_results.py
+
+      - name: Prepare publisher source files and record hashes
+        run: |
+          cp 41598_2025_92459_MOESM1_ESM.pdf data/raw/
+          cp ng5c00035_si_002.xlsx data/raw/
+          cp 1-s2.0-S2666534426000061-mmc1.docx data/raw/
+          sha256sum 41598_2025_92459_MOESM1_ESM.pdf ng5c00035_si_002.xlsx 1-s2.0-S2666534426000061-mmc1.docx > results/source-inputs-${{ matrix.config }}.sha256
+
+      - name: Re-extract and validate raw proxy tables
+        run: |
+          python parse_vaferi.py
+          python parse_park.py
+          python parse_dechakupt.py
+          python - <<'PY'
+          import pandas as pd
+          expected = {
+              "data/vaferi_migration_data.csv": 1847,
+              "data/park_cytotoxicity_data.csv": 637,
+              "data/dechakupt_antimicrobial_data.csv": 199,
+          }
+          for path, n in expected.items():
+              frame = pd.read_csv(path)
+              assert len(frame) == n, (path, len(frame), n)
+              print(path, len(frame), list(frame.columns))
+          PY
+
+      - name: Run one prospective sensitivity configuration (20 fixed splits)
+        run: |
+          python run_sensitivity_analysis.py 20 --sensitivity-config ${{ matrix.config }} --output-prefix results/sensitivity
+
+      - name: Upload configuration outputs and audit trail
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h1-sensitivity-${{ matrix.config }}
+          path: |
+            results/sensitivity_${{ matrix.config }}.json
+            results/runtime-environment-${{ matrix.config }}.txt
+            results/source-inputs-${{ matrix.config }}.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+  pooled-sensitivity-analysis:
+    needs: sensitivity-reruns
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install analysis dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy scipy
+
+      - name: Download all five sensitivity artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: h1-sensitivity-*
+          path: results
+          merge-multiple: true
+
+      - name: Calculate 15-test pooled Holm analysis
+        run: python analyze_sensitivity_results.py
+
+      - name: Upload pooled sensitivity summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: h1-sensitivity-pooled-summary
+          path: results/sensitivity_summary_all_15.json
+          retention-days: 90
