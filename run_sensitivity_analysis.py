@@ -316,6 +316,7 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
             groups, SEEDS_OFFSET+seed,
             forced_train_groups=forced_train_by_task.get(name, set())
         )
+        info["n_train_rows"]=int(tr.sum()); info["n_validation_rows"]=int(va.sum()); info["n_test_rows"]=int(te.sum())
         split_info[name]=info
         X=fit_transform_features(frame,num_cols,cat_cols,tr)
         ym=float(y[tr].mean()); ys=float(y[tr].std())
