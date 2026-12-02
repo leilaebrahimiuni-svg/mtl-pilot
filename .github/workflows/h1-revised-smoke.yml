@@ -32,6 +32,9 @@ jobs:
           sudo apt-get install -y poppler-utils pandoc
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          mkdir -p results
+          python --version > results/runtime-environment.txt
+          pip freeze >> results/runtime-environment.txt
 
       - name: Compile Python scripts
         run: |
@@ -43,6 +46,12 @@ jobs:
           cp 41598_2025_92459_MOESM1_ESM.pdf data/raw/
           cp ng5c00035_si_002.xlsx data/raw/
           cp 1-s2.0-S2666534426000061-mmc1.docx data/raw/
+
+
+      - name: Record source-file checksums
+        run: |
+          sha256sum 41598_2025_92459_MOESM1_ESM.pdf ng5c00035_si_002.xlsx 1-s2.0-S2666534426000061-mmc1.docx > results/source-inputs.sha256
+          cat results/source-inputs.sha256
 
       - name: Extract and validate the three proxy datasets
         run: |
@@ -82,5 +91,7 @@ jobs:
             results/summary_statistics_revised.json
             results/results_manuscript_protocol_revised_synthesis_grouped.json
             results/summary_statistics_revised_synthesis_grouped.json
+            results/runtime-environment.txt
+            results/source-inputs.sha256
           if-no-files-found: warn
           retention-days: 14
