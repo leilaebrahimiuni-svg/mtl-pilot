@@ -34,7 +34,7 @@ def parse_args():
 ARGS = parse_args()
 SENSITIVITY_CONFIG = ARGS.sensitivity_config
 if SENSITIVITY_CONFIG == "long_training": EPOCHS = 2000
-if SENSITIVITY_CONFIG == "wide_trunk": H, D = 48, 48
+if SENSITIVITY_CONFIG == "wide_trunk": D = 48
 USE_ADAPTER = SENSITIVITY_CONFIG == "task_adapter"
 NSPLIT = ARGS.n_splits
 if NSPLIT < 2:
@@ -328,7 +328,7 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
     out={"single":{},"multi":{},"gbr":{},"best_epoch":{"single":{},"multi":{}},
          "split_info":split_info,"sensitivity_config":SENSITIVITY_CONFIG,
          "antimicrobial_grouping":ARGS.antimicrobial_grouping,
-         "configuration_parameters":{"epoch_cap":EPOCHS,"trunk_width_1":H,"trunk_width_2":D,
+         "configuration_parameters":{"epoch_cap":EPOCHS,"task_encoder_width":H,"shared_trunk_width":D,"shared_trunk_layers":[D,D],
            "sample_size_weighting":SENSITIVITY_CONFIG=="sample_size",
            "gradnorm_alpha":0.5 if SENSITIVITY_CONFIG=="gradnorm" else None,
            "gradnorm_weight_optimizer_lr":0.025 if SENSITIVITY_CONFIG=="gradnorm" else None,
