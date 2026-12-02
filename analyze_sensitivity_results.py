@@ -21,6 +21,14 @@ def holm(pvalues):
 
 all_results={}
 pvals=[]; keys=[]
+reference_splits=None
+expected_params={
+    "long_training":{"epoch_cap":2000,"trunk_width_1":16,"trunk_width_2":24},
+    "wide_trunk":{"epoch_cap":1000,"trunk_width_1":48,"trunk_width_2":48},
+    "sample_size":{"epoch_cap":1000,"trunk_width_1":16,"trunk_width_2":24},
+    "gradnorm":{"epoch_cap":1000,"trunk_width_1":16,"trunk_width_2":24},
+    "task_adapter":{"epoch_cap":1000,"trunk_width_1":16,"trunk_width_2":24}
+}
 for config in CONFIGS:
     path=Path(f"results/sensitivity_{config}.json")
     if not path.exists():
@@ -33,6 +41,36 @@ for config in CONFIGS:
         raise ValueError(f"{path}: expected 20 split results, found {len(rows)}")
     if payload.get("seeds") != list(range(1000,1020)):
         raise ValueError(f"{path}: seed manifest differs from protocol")
+    manifests=[r["split_info"] for r in rows]
+    if reference_splits is None:
+        reference_splits=manifests
+    elif manifests != reference_splits:
+        raise ValueError(f"{path}: split group manifests differ from the other sensitivity configurations")
+    for i,row in enumerate(rows):
+        params=row["configuration_parameters"]
+        for key,value in expected_params[config].items():
+            if params.get(key)!=value:
+                raise ValueError(f"{path} split {i}: unexpected {key}={params.get(key)!r}; expected {value!r}")
+        for task in TASKS:
+            ntest=row["split_info"][task]["n_test_rows"]
+            if len(row["test_row_indices"][task])!=ntest:
+                raise ValueError(f"{path} split {i} {task}: test row-index count mismatch")
+            for model in ["single","multi","gbr"]:
+                if len(row["test_predictions"][model][task])!=ntest:
+                    raise ValueError(f"{path} split {i} {task} {model}: prediction length mismatch")
+        if config=="sample_size":
+            n=np.asarray([row["split_info"][t]["n_train_rows"] for t in TASKS],float)
+            expected=3.0*n/n.sum()
+            if not np.allclose(row["task_weights_final"],expected,rtol=1e-8,atol=1e-8):
+                raise ValueError(f"{path} split {i}: sample-size task weights do not match training-row counts")
+        elif config=="gradnorm":
+            if len(row.get("gradnorm_log",[]))!=1000:
+                raise ValueError(f"{path} split {i}: GradNorm log must contain 1000 epochs")
+            weights=np.asarray(row["task_weights_final"],float)
+            if not np.isfinite(weights).all() or np.any(weights<=0) or not np.isclose(weights.sum(),3.0):
+                raise ValueError(f"{path} split {i}: invalid final GradNorm weights")
+        elif not np.allclose(row["task_weights_final"],np.ones(3)):
+            raise ValueError(f"{path} split {i}: equal-weight configuration has non-unit task weights")
     all_results[config]={}
     for task in TASKS:
         single=np.asarray([r["single"][task] for r in rows],float)
