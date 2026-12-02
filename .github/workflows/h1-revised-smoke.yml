@@ -1,4 +1,4 @@
-name: H1 revised protocol smoke test
+name: H1 synthesis-grouping rerun
 
 on:
   push:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: h1-revised-smoke-${{ github.ref }}
+  group: h1-synthesis-rerun-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  extraction-and-smoke:
+  synthesis-grouping:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -26,32 +26,26 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install extraction tools
+      - name: Install extraction tools and record environment
         run: |
           sudo apt-get update
           sudo apt-get install -y poppler-utils pandoc
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          mkdir -p results
-          python --version > results/runtime-environment.txt
-          pip freeze >> results/runtime-environment.txt
+          mkdir -p results data/raw
+          python --version > results/runtime-environment-synthesis.txt
+          pip freeze >> results/runtime-environment-synthesis.txt
 
       - name: Compile Python scripts
         run: |
           python -m py_compile parse_vaferi.py parse_park.py parse_dechakupt.py mtl_manuscript_protocol_revised.py analyze_results_revised.py
 
-      - name: Prepare publisher source files
+      - name: Prepare publisher source files and record hashes
         run: |
-          mkdir -p data/raw
           cp 41598_2025_92459_MOESM1_ESM.pdf data/raw/
           cp ng5c00035_si_002.xlsx data/raw/
           cp 1-s2.0-S2666534426000061-mmc1.docx data/raw/
-
-
-      - name: Record source-file checksums
-        run: |
-          sha256sum 41598_2025_92459_MOESM1_ESM.pdf ng5c00035_si_002.xlsx 1-s2.0-S2666534426000061-mmc1.docx > results/source-inputs.sha256
-          cat results/source-inputs.sha256
+          sha256sum 41598_2025_92459_MOESM1_ESM.pdf ng5c00035_si_002.xlsx 1-s2.0-S2666534426000061-mmc1.docx > results/source-inputs-synthesis.sha256
 
       - name: Extract and validate the three proxy datasets
         run: |
@@ -71,27 +65,20 @@ jobs:
               print(f"{path}: {len(df)} rows, {len(df.columns)} columns")
           PY
 
-      - name: Run revised H1 analysis (20 repeated splits; exact conditions)
-        run: |
-          python mtl_manuscript_protocol_revised.py 20 --antimicrobial-grouping exact
-          python analyze_results_revised.py results/results_manuscript_protocol_revised.json
-
-      - name: Run antimicrobial synthesis-profile sensitivity (20 repeated splits)
+      - name: Run antimicrobial synthesis-profile grouping sensitivity
         run: |
           python mtl_manuscript_protocol_revised.py 20 --antimicrobial-grouping synthesis
           python analyze_results_revised.py results/results_manuscript_protocol_revised_synthesis_grouped.json
 
-      - name: Upload derived H1 and grouping-sensitivity outputs
+      - name: Upload synthesis-grouping outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: h1-revised-smoke-results
+          name: h1-synthesis-grouping-rerun
           path: |
-            results/results_manuscript_protocol_revised.json
-            results/summary_statistics_revised.json
             results/results_manuscript_protocol_revised_synthesis_grouped.json
             results/summary_statistics_revised_synthesis_grouped.json
-            results/runtime-environment.txt
-            results/source-inputs.sha256
-          if-no-files-found: warn
-          retention-days: 14
+            results/runtime-environment-synthesis.txt
+            results/source-inputs-synthesis.sha256
+          if-no-files-found: error
+          retention-days: 90
