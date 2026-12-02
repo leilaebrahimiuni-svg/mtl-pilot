@@ -5,7 +5,7 @@ training"), delivered inside the ScienceDirect supplementary ZIP as
 `1-s2.0-S2666534426000061-mmc1.docx`.
 
 Usage:
-    python src/parse_dechakupt.py
+    python parse_dechakupt.py
 
 Input:  data/raw/1-s2.0-S2666534426000061-mmc1.docx
 Output: data/dechakupt_antimicrobial_data.csv
@@ -40,29 +40,57 @@ def extract_markdown(docx_path: Path) -> list:
     return result.stdout.split("\n")
 
 
+def _pipe_cells(line: str) -> list:
+    """Split a simple Pandoc GFM table row and remove basic inline emphasis."""
+    cells = [p.strip() for p in line.strip().strip("|").split("|")]
+    return [p.strip().strip("*").strip() for p in cells]
+
+
 def parse_rows(lines: list) -> list:
     data_lines = []
     capture = False
     for line in lines:
-        if line.strip().startswith("| **Row**"):
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            if capture:
+                break
+            continue
+        cells = _pipe_cells(stripped)
+        if not capture:
+            # Pandoc versions may preserve or omit the source cell's bold style.
+            if not cells or cells[0].casefold() not in {"row", "row id", "row_id"}:
+                continue
+            if len(cells) != EXPECTED_COLUMNS:
+                raise RuntimeError(
+                    f"Found a candidate table header with {len(cells)} columns; "
+                    f"expected {EXPECTED_COLUMNS}."
+                )
             capture = True
             continue
-        if line.strip().startswith("| --- "):
+
+        # Ignore GFM separator rows, including optional alignment colons.
+        if cells and all(
+            cell and set(cell) <= {"-", ":"} and "-" in cell
+            for cell in cells
+        ):
             continue
-        if capture:
-            if not line.strip().startswith("|"):
-                break
-            data_lines.append(line)
+        if len(cells) == EXPECTED_COLUMNS:
+            data_lines.append(cells)
+
+    if not capture:
+        raise RuntimeError(
+            "Could not locate the supplementary table header (first column 'Row'). "
+            "Check the Pandoc conversion and source DOCX layout."
+        )
 
     rows = []
-    for line in data_lines:
-        parts = [p.strip() for p in line.strip().strip("|").split("|")]
-        if len(parts) != EXPECTED_COLUMNS:
-            continue
+    for cells in data_lines:
         try:
-            rows.append([float(p) for p in parts])
-        except ValueError:
-            continue
+            rows.append([float(p) for p in cells])
+        except ValueError as exc:
+            raise RuntimeError(
+                f"Non-numeric value found in a {EXPECTED_COLUMNS}-column data row: {cells}"
+            ) from exc
     return rows
 
 

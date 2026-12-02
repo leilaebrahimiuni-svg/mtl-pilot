@@ -4,7 +4,7 @@ Supporting Information spreadsheet (Table S1), `ng5c00035_si_002.xlsx`.
 https://doi.org/10.1021/acsnanoscienceau.5c00035
 
 Usage:
-    python src/parse_park.py
+    python parse_park.py
 
 Input:  data/raw/ng5c00035_si_002.xlsx
 Output: data/park_cytotoxicity_data.csv

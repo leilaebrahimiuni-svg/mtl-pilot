@@ -5,7 +5,10 @@ Key changes:
 - categorical vocabularies are fitted on each training split only;
 - one shared MTL checkpoint is selected by mean standardized validation RMSE;
 - test sets are evaluated only once, after checkpoint selection;
-- Doping Ratio parsing is strict: ambiguous ranges/ratios raise an error;
+- Park Doping Ratio values follow the documented conditional-zero and
+  element-count-matched component-sum rules;
+- rare-cell-associated Park formulations are forced into training;
+- Dechakupt numeric and categorical predictors are encoded separately;
 - migration grouping uses compound_id when present, otherwise explicitly falls
   back to logKow and records that limitation;
 - split group counts and test/train group ratios are saved for corrected tests.
@@ -13,48 +16,91 @@ Key changes:
 Run from repository root:
     python mtl_manuscript_protocol_revised.py [number_of_splits]
 """
-import json, re, sys, warnings
+import argparse, json, re, sys, warnings
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor
 
 H, D, EPOCHS, LR, WD = 16, 24, 1000, 1e-3, 1e-4
-NSPLIT = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+def parse_args():
+    parser = argparse.ArgumentParser(description="Run the revised H1 proxy-task protocol.")
+    parser.add_argument("n_splits", nargs="?", type=int, default=20)
+    parser.add_argument("--antimicrobial-grouping", choices=["exact", "synthesis"], default="exact",
+                        help="Group by identical 21-feature conditions (exact) or x1-x16 synthesis profile.")
+    return parser.parse_args()
+
+ARGS = parse_args()
+NSPLIT = ARGS.n_splits
+if NSPLIT < 2:
+    raise ValueError("At least two repeated splits are required for inferential analysis.")
 SEEDS_OFFSET = 1000
 
 v = pd.read_csv("data/vaferi_migration_data.csv")
 d = pd.read_csv("data/dechakupt_antimicrobial_data.csv")
 c = pd.read_csv("data/park_cytotoxicity_data.csv")
 
-def parse_ratio_scalar(value):
-    """Accept one numeric percentage only; never silently sum numbers."""
-    if pd.isna(value) or str(value).strip() == "":
-        raise ValueError("Missing Doping Ratio(%) value; resolve before modeling.")
-    s = str(value).strip().replace(",", ".")
-    m = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*%?", s)
-    if not m:
-        raise ValueError(
-            f"Ambiguous Doping Ratio value {value!r}. "
-            "Ranges and ratios require source-specific interpretation."
-        )
-    return float(m.group(1))
+def parse_ratio_scalar(value, doping):
+    """Parse Park's reported dopant ratios using the manuscript's explicit rule.
 
-def make_split(groups, seed):
+    Blank ratio is mapped to 0 only when the Doping field is also blank.
+    Slash-separated components are summed only when their count matches
+    the listed dopant-element count. All other ambiguous values fail closed.
+    """
+    ratio_blank = pd.isna(value) or str(value).strip() == ""
+    doping_blank = pd.isna(doping) or str(doping).strip() == ""
+    if ratio_blank:
+        if doping_blank:
+            return 0.0
+        raise ValueError("Blank Doping Ratio with nonblank Doping; source review required.")
+
+    s = str(value).strip().replace(",", ".")
+    scalar = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*%?", s)
+    if scalar:
+        return float(scalar.group(1))
+
+    if "/" in s:
+        components = [part.strip() for part in s.split("/")]
+        if not all(re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*%?", x)
+                   for x in components):
+            raise ValueError(f"Unparseable Doping Ratio components: {value!r}")
+        dopant_text = str(doping).strip()
+        # Park uses concatenated element symbols (e.g., AgAuPtPd) and,
+        # in some rows, slash-separated symbols (e.g., Ag/Cu/Co).
+        elements = (dopant_text.split("/") if "/" in dopant_text
+                    else re.findall(r"[A-Z][a-z]?", dopant_text))
+        if len(components) != len(elements):
+            raise ValueError(
+                f"Ratio component count ({len(components)}) does not match "
+                f"dopant element count ({len(elements)}): {doping!r}, {value!r}"
+            )
+        return float(sum(float(re.sub(r"%$", "", x).strip()) for x in components))
+
+    raise ValueError(f"Ambiguous Doping Ratio value {value!r}; source review required.")
+
+def make_split(groups, seed, forced_train_groups=None):
     rng = np.random.RandomState(seed)
-    unique = np.asarray(sorted(set(map(str, groups))))
-    unique = unique[rng.permutation(len(unique))]
-    n = len(unique)
-    n_test = max(1, int(round(.15 * n)))
-    n_val = max(1, int(round(.15 * n)))
-    test_groups = set(unique[:n_test])
-    val_groups = set(unique[n_test:n_test+n_val])
-    train_mask = np.array([str(x) not in test_groups | val_groups for x in groups])
+    forced_train_groups = set(map(str, forced_train_groups or []))
+    all_groups = set(map(str, groups))
+    unknown_forced = forced_train_groups - all_groups
+    if unknown_forced:
+        raise ValueError(f"Forced-training groups absent from data: {sorted(unknown_forced)[:5]}")
+    eligible = np.asarray(sorted(all_groups - forced_train_groups))
+    eligible = eligible[rng.permutation(len(eligible))]
+    n_test = max(1, int(round(.15 * len(eligible))))
+    n_val = max(1, int(round(.15 * len(eligible))))
+    if n_test + n_val >= len(eligible):
+        raise ValueError("Too few eligible groups after forced-training reservation.")
+    test_groups = set(eligible[:n_test])
+    val_groups = set(eligible[n_test:n_test+n_val])
+    train_groups = forced_train_groups | (set(eligible) - test_groups - val_groups)
+    train_mask = np.array([str(x) in train_groups for x in groups])
     val_mask = np.array([str(x) in val_groups for x in groups])
     test_mask = np.array([str(x) in test_groups for x in groups])
     return train_mask, val_mask, test_mask, {
-        "n_groups_total": n, "n_groups_train": len(unique)-len(test_groups)-len(val_groups),
-        "n_groups_validation": len(val_groups), "n_groups_test": len(test_groups),
-        "test_train_group_ratio": len(test_groups) / max(1, len(unique)-len(test_groups)-len(val_groups))
+        "n_groups_total": len(all_groups), "n_groups_forced_train": len(forced_train_groups),
+        "n_groups_train": len(train_groups), "n_groups_validation": len(val_groups),
+        "n_groups_test": len(test_groups),
+        "test_train_group_ratio": len(test_groups) / max(1, len(train_groups))
     }
 
 def fit_transform_features(frame, numeric_cols, categorical_cols, train_mask):
@@ -80,6 +126,49 @@ def fit_transform_features(frame, numeric_cols, categorical_cols, train_mask):
         blocks_all.append(mat)
     return np.hstack(blocks_all).astype(float)
 
+def audit_park_inputs(frame):
+    """Fail closed if the Park source extraction or documented preprocessing drifts."""
+    required = [
+        "Core", "Doping", "Doping Ratio(%)", "Shell",
+        "Coating and Modification(Ligand and Surface modification chemical)",
+        "Diameter(nm)", "Cell-identification", "pIC50"
+    ]
+    missing = [col for col in required if col not in frame.columns]
+    if missing:
+        raise ValueError(f"Park input is missing required columns: {missing}")
+    if len(frame) != 637:
+        raise ValueError(f"Park extraction has {len(frame)} rows; expected 637.")
+    n_cells = frame["Cell-identification"].nunique(dropna=True)
+    if n_cells != 110:
+        raise ValueError(f"Park extraction has {n_cells} cell lines; expected 110.")
+    ratio_blank = frame["Doping Ratio(%)"].isna() | frame["Doping Ratio(%)"].astype(str).str.strip().eq("")
+    doping_blank = frame["Doping"].isna() | frame["Doping"].astype(str).str.strip().eq("")
+    if int((ratio_blank & doping_blank).sum()) != 370 or int((ratio_blank & ~doping_blank).sum()) != 0:
+        raise ValueError("Park missing Doping/Doping Ratio pattern differs from the audited source (370 paired blanks).")
+    slash_rows = frame["Doping Ratio(%)"].astype(str).str.contains("/", regex=False).sum()
+    if int(slash_rows) != 49:
+        raise ValueError(f"Park has {slash_rows} slash-separated ratios; expected 49.")
+    parsed = [
+        parse_ratio_scalar(ratio, doping)
+        for ratio, doping in zip(frame["Doping Ratio(%)"], frame["Doping"])
+    ]
+    formulation_cols = [
+        "Core", "Doping", "Shell",
+        "Coating and Modification(Ligand and Surface modification chemical)",
+        "Diameter(nm)"
+    ]
+    raw_group = frame[formulation_cols].fillna("NA").astype(str).agg("|".join, axis=1)
+    raw_group = raw_group + "|" + frame["Doping Ratio(%)"].fillna("NA").astype(str)
+    canonical_group = frame[formulation_cols].fillna("NA").astype(str).agg("|".join, axis=1)
+    canonical_group = canonical_group + "|" + pd.Series(parsed, index=frame.index).map(lambda x: f"{x:.12g}")
+    return {"rows": len(frame), "cell_lines": int(n_cells),
+            "paired_blank_doping_ratio": 370, "slash_ratio_rows": int(slash_rows),
+            "parsed_ratio_min": float(np.min(parsed)),
+            "parsed_ratio_max": float(np.max(parsed)),
+            "raw_formulation_groups": int(raw_group.nunique()),
+            "canonical_ratio_formulation_groups": int(canonical_group.nunique())}
+
+
 def prepare_tasks(migration_group_col=None):
     # Migration: only use a true compound identifier if it is present and populated.
     if migration_group_col is None:
@@ -95,28 +184,60 @@ def prepare_tasks(migration_group_col=None):
     gm = v[migration_group_col].fillna("NA").astype(str).to_numpy()
     ym = pd.to_numeric(v["target_logK"], errors="raise").to_numpy(float)
 
-    # Cytotoxicity: ambiguous/missing ratios deliberately stop execution.
+    # Cytotoxicity: apply and audit the manuscript's documented ratio rule.
+    park_audit = audit_park_inputs(c)
     c_numeric = c.copy()
-    c_numeric["__doping_ratio_numeric"] = c["Doping Ratio(%)"].map(parse_ratio_scalar)
+    c_numeric["__doping_ratio_numeric"] = [
+        parse_ratio_scalar(ratio, doping)
+        for ratio, doping in zip(c["Doping Ratio(%)"], c["Doping"])
+    ]
     yc = pd.to_numeric(c["pIC50"], errors="raise").to_numpy(float)
     gc_cols = ["Core", "Doping", "Doping Ratio(%)", "Shell",
                "Coating and Modification(Ligand and Surface modification chemical)",
                "Diameter(nm)"]
-    gc = c[gc_cols].fillna("NA").astype(str).agg("|".join, axis=1).to_numpy()
+    # Keep a Series here: the audited group-count and membership checks below
+    # use Series.nunique() and Series.isin().
+    gc = c[gc_cols].fillna("NA").astype(str).agg("|".join, axis=1)
 
-    xa_cols = [f"x{i}" for i in range(1, 22)]
-    Xa = d[xa_cols].apply(pd.to_numeric, errors="raise").to_numpy(float)
+    # Park rare-cell-line handling: cell lines represented by <=2 distinct
+    # nanoparticle formulations are retained in training. Every row sharing
+    # any of those formulations is forced into training to prevent leakage.
+    cell_form_counts = pd.DataFrame({
+        "cell": c["Cell-identification"].fillna("NA").astype(str),
+        "formulation": gc
+    }).groupby("cell")["formulation"].nunique()
+    rare_cells = set(cell_form_counts[cell_form_counts <= 2].index)
+    rare_cell_mask = c["Cell-identification"].fillna("NA").astype(str).isin(rare_cells)
+    # Use exactly the same formulation key as gc (including the raw Doping
+    # Ratio string); otherwise the forced-training keys would never match.
+    rare_formulations = set(gc[rare_cell_mask])
+    forced_train = {"cytotoxicity": rare_formulations}
+    if (len(gc) != 637 or gc.nunique() != 387 or len(rare_cells) != 68
+            or int(c["Cell-identification"].fillna("NA").astype(str).isin(rare_cells).sum()) != 89
+            or len(rare_formulations) != 58 or int(gc.isin(rare_formulations).sum()) != 132):
+        raise ValueError("Park rare-cell/formulation grouping does not match the audited 637-row source.")
+    park_audit.update({"formulation_groups": int(gc.nunique()),
+                       "rare_cell_lines": int(len(rare_cells)),
+                       "rare_cell_rows": 89, "forced_train_formulations": int(len(rare_formulations)),
+                       "forced_train_rows": 132})
+
+    xa_numeric = [f"x{i}" for i in list(range(1, 7)) + [17, 18]]
+    xa_categorical = [f"x{i}" for i in list(range(7, 17)) + [19, 20, 21]]
     ya = pd.to_numeric(d["y"], errors="raise").to_numpy(float)
-    ga = d[xa_cols].astype(str).agg("|".join, axis=1).to_numpy()
+    antimicrobial_group_cols = ([f"x{i}" for i in range(1, 17)]
+                                if ARGS.antimicrobial_grouping == "synthesis"
+                                else [f"x{i}" for i in range(1, 22)])
+    ga = d[antimicrobial_group_cols].astype(str).agg("|".join, axis=1).to_numpy()
 
-    return {
+    tasks = {
         "migration": (v, ["etoh_eq", "logKow", "temp"], ["material_code"], ym, gm),
         "cytotoxicity": (c_numeric, ["Diameter(nm)", "__doping_ratio_numeric"],
             ["Core", "Doping", "Shell", "Coating and Modification(Ligand and Surface modification chemical)",
              "Cell-identification", "Cell-anatomical-type", "Cell-source-species", "Cell-origin",
              "Cell-tissue-organ-origin"], yc, gc),
-        "antimicrobial": (d, xa_cols, [], ya, ga)
+        "antimicrobial": (d, xa_numeric, xa_categorical, ya, ga)
     }
+    return tasks, forced_train, park_audit
 
 def lin_init(rng, i, o):
     b = 1 / np.sqrt(i)
@@ -173,10 +294,14 @@ def gradcheck_all():
                 worst=max(worst,abs((plus-minus)/2e-6-g[ix]))
     return worst
 
-def run_split(seed, task_specs):
+def run_split(seed, task_specs, forced_train_by_task=None, config=None):
     split_info={}; prepared={}
+    forced_train_by_task = forced_train_by_task or {}
     for name,(frame,num_cols,cat_cols,y,groups) in task_specs.items():
-        tr,va,te,info=make_split(groups,SEEDS_OFFSET+seed)
+        tr,va,te,info=make_split(
+            groups, SEEDS_OFFSET+seed,
+            forced_train_groups=forced_train_by_task.get(name, set())
+        )
         split_info[name]=info
         X=fit_transform_features(frame,num_cols,cat_cols,tr)
         ym=float(y[tr].mean()); ys=float(y[tr].std())
@@ -249,11 +374,21 @@ def run_split(seed, task_specs):
     return out
 
 if __name__=="__main__":
-    specs=prepare_tasks()
+    specs, forced_train_by_task, park_audit = prepare_tasks()
     print("gradient check max absolute difference:",gradcheck_all())
+    print("Park preprocessing audit:", park_audit)
+    print("forced training groups:", {k: len(v) for k,v in forced_train_by_task.items()})
     results=[]
     for seed in range(NSPLIT):
-        r=run_split(seed,specs); results.append(r)
+        r=run_split(seed,specs,forced_train_by_task)
+        r["park_preprocessing_audit"] = park_audit
+        r["antimicrobial_grouping"] = ARGS.antimicrobial_grouping
+        results.append(r)
         print(seed,{t:(round(r["single"][t],4),round(r["multi"][t],4)) for t in specs},flush=True)
-    with open("results/results_manuscript_protocol_revised.json","w") as f:
+    from pathlib import Path
+    Path("results").mkdir(parents=True, exist_ok=True)
+    output_suffix = "" if ARGS.antimicrobial_grouping == "exact" else "_synthesis_grouped"
+    output_path = f"results/results_manuscript_protocol_revised{output_suffix}.json"
+    with open(output_path,"w") as f:
         json.dump(results,f,indent=2)
+    print("Saved:", output_path)
