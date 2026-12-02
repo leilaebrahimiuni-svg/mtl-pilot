@@ -106,6 +106,7 @@ def make_split(groups, seed, forced_train_groups=None):
         "n_groups_total": len(all_groups), "n_groups_forced_train": len(forced_train_groups),
         "n_groups_train": len(train_groups), "n_groups_validation": len(val_groups),
         "n_groups_test": len(test_groups),
+        "train_groups": sorted(train_groups), "validation_groups": sorted(val_groups), "test_groups": sorted(test_groups),
         "test_train_group_ratio": len(test_groups) / max(1, len(train_groups))
     }
 
@@ -266,7 +267,7 @@ def bwd(tp,tr,cache,out,y):
     X,h,z1,a1,z2,a2=cache; n=len(y); go=(2/n)*(out-y)[:,None]
     representation = a2 + tp["adapter"] if "adapter" in tp else a2
     gt={"Wh":representation.T@go,"bh":go.sum(0)}
-    if "adapter" in tp: gt["adapter"]=((go@tp["Wh"].T)*(z2>0)).sum(0)
+    if "adapter" in tp: gt["adapter"]=(go@tp["Wh"].T).sum(0)
     gz2=(go@tp["Wh"].T)*(z2>0)
     gtr={"W2":a1.T@gz2,"b2":gz2.sum(0)}
     gz1=(gz2@tr["W2"].T)*(z1>0)
@@ -319,10 +320,16 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
         if not np.isfinite(ys) or ys==0: raise ValueError(f"{name}: target SD is zero/non-finite")
         prepared[name]={"Xtr":X[tr],"Xva":X[va],"Xte":X[te],
             "ytr":(y[tr]-ym)/ys,"yva":(y[va]-ym)/ys,"yte":y[te],
-            "ym":ym,"ys":ys,"groups":info}
+            "ym":ym,"ys":ys,"groups":info,"test_row_indices":np.where(te)[0].tolist()}
     order=list(prepared)
     out={"single":{},"multi":{},"gbr":{},"best_epoch":{"single":{},"multi":{}},
-         "split_info":split_info,"sensitivity_config":SENSITIVITY_CONFIG}
+         "split_info":split_info,"sensitivity_config":SENSITIVITY_CONFIG,
+         "antimicrobial_grouping":ARGS.antimicrobial_grouping,
+         "configuration_parameters":{"epoch_cap":EPOCHS,"trunk_width_1":H,"trunk_width_2":D,
+           "sample_size_weighting":SENSITIVITY_CONFIG=="sample_size",
+           "gradnorm_alpha":0.5 if SENSITIVITY_CONFIG=="gradnorm" else None,
+           "gradnorm_weight_optimizer_lr":0.025 if SENSITIVITY_CONFIG=="gradnorm" else None,
+           "task_adapter":USE_ADAPTER,"task_adapter_bias_dim":D if USE_ADAPTER else 0}}
 
     def rmse_scaled(name,tp,trunk,part):
         dd=prepared[name]; pred,_=fwd(tp,trunk,dd["X"+part])
@@ -352,6 +359,8 @@ def run_split(seed, task_specs, forced_train_by_task=None, config=None):
         out["single"][name]=test_rmse; out["best_epoch"]["single"][name]=best_epoch
         out.setdefault("test_predictions",{}).setdefault("single",{})[name]=(test_pred*dd["ys"]+dd["ym"]).tolist()
         out.setdefault("test_actual",{})[name]=dd["yte"].tolist()
+        out.setdefault("test_row_indices",{})[name]=dd["test_row_indices"]
+        out.setdefault("test_group_ids",{})[name]=[str(g) for g in np.asarray(task_specs[name][4])[dd["test_row_indices"]]]
 
     # Multi-task model: one shared checkpoint selected by mean standardized val RMSE.
     rng=np.random.RandomState(seed*10+9)
