@@ -1,0 +1,113 @@
+{
+  "scope": "Verified aggregate results for the revised H1 proxy-task study. These are not direct nanoparticle-migration predictions or external validation.",
+  "primary_exact_grouping": {
+    "workflow_run": 46933676083,
+    "workflow_commit": "ef3bf2eccb71a909c78a4c851fd853821d7bc8f7",
+    "seeds": "1000-1019",
+    "results": {
+      "migration_proxy_log10K": {
+        "single_mean_rmse": 0.6361002005,
+        "single_sd": 0.0906825289,
+        "multitask_mean_rmse": 0.6951547705,
+        "multitask_sd": 0.1010377022,
+        "delta_multitask_minus_single": 0.0590545700,
+        "ci95": [-0.0161491194, 0.1342582594],
+        "holm_adjusted_nadeau_bengio_p": 0.3501314989,
+        "multitask_worse_splits": 14
+      },
+      "cytotoxicity_pIC50": {
+        "single_mean_rmse": 0.9055979685,
+        "single_sd": 0.1034963335,
+        "multitask_mean_rmse": 0.8940025226,
+        "multitask_sd": 0.1124684965,
+        "delta_multitask_minus_single": -0.0115954459,
+        "ci95": [-0.0717072581, 0.0485163663],
+        "holm_adjusted_nadeau_bengio_p": 0.8581350738,
+        "multitask_worse_splits": 7
+      },
+      "antimicrobial_exact_condition_mm": {
+        "single_mean_rmse": 2.3756512964,
+        "single_sd": 0.5334135229,
+        "multitask_mean_rmse": 2.1191538966,
+        "multitask_sd": 0.5339777508,
+        "delta_multitask_minus_single": -0.2564973999,
+        "ci95": [-0.9208871162, 0.4078923165],
+        "holm_adjusted_nadeau_bengio_p": 0.8581350738,
+        "multitask_worse_splits": 6
+      }
+    },
+    "interpretation": "All three dependence-corrected 95% confidence intervals include zero. No statistically detectable benefit was established. This does not establish equivalence or exclude negative transfer."
+  },
+  "antimicrobial_synthesis_profile_grouping": {
+    "workflow_run": 46935155607,
+    "workflow_commit": "857fb7f7c49a82946e59801eb86434b7f6514093",
+    "seeds": "1000-1019",
+    "group_definition": "20 synthesis profiles defined by Dechakupt x1-x16; antimicrobial outcome conditions x17-x21 may vary within a profile.",
+    "results": {
+      "migration_proxy_log10K": {
+        "single_mean_rmse": 0.6361002005,
+        "single_sd": 0.0906825289,
+        "multitask_mean_rmse": 0.7621526905,
+        "multitask_sd": 0.2210912783,
+        "delta_multitask_minus_single": 0.1260524900,
+        "ci95": [-0.0945798581, 0.3466848381],
+        "holm_adjusted_nadeau_bengio_p": 0.7394640171
+      },
+      "cytotoxicity_pIC50": {
+        "single_mean_rmse": 0.9055979685,
+        "single_sd": 0.1034963335,
+        "multitask_mean_rmse": 0.9612245693,
+        "multitask_sd": 0.1413346120,
+        "delta_multitask_minus_single": 0.0556266008,
+        "ci95": [-0.0699571017, 0.1812103033],
+        "holm_adjusted_nadeau_bengio_p": 0.7394640171
+      },
+      "antimicrobial_synthesis_profile_mm": {
+        "single_mean_rmse": 6.0603097338,
+        "single_sd": 2.9560555733,
+        "multitask_mean_rmse": 7.2070688798,
+        "multitask_sd": 3.5056655537,
+        "delta_multitask_minus_single": 1.1467591459,
+        "ci95": [-1.6784179176, 3.9719362094],
+        "holm_adjusted_nadeau_bengio_p": 0.7394640171
+      }
+    },
+    "interpretation": "Exploratory grouping sensitivity only. The 20-profile design is sparse and estimates are imprecise; this is not external validation."
+  },
+  "five_newly_specified_sensitivity_configurations": {
+    "workflow_run": 46935155607,
+    "workflow_commit": "857fb7f7c49a82946e59801eb86434b7f6514093",
+    "configurations": ["long_training", "wide_trunk", "sample_size", "gradnorm", "task_adapter"],
+    "seeds": "1000-1019",
+    "holm_family": "One family of 15 task-by-configuration Nadeau-Bengio tests",
+    "results": {
+      "long_training": {
+        "migration": {"single_mean_rmse":0.6374034184,"multitask_mean_rmse":0.6948883301,"delta":0.0574849117,"ci95":[-0.0103834415,0.1253532648],"p_holm":1.0},
+        "cytotoxicity": {"single_mean_rmse":0.9130759246,"multitask_mean_rmse":0.8975733856,"delta":-0.0155025390,"ci95":[-0.0750358531,0.0440307751],"p_holm":1.0},
+        "antimicrobial": {"single_mean_rmse":2.3764033712,"multitask_mean_rmse":2.1290089033,"delta":-0.2473944679,"ci95":[-0.8853596873,0.3905707515],"p_holm":1.0}
+      },
+      "wide_trunk": {
+        "migration": {"single_mean_rmse":0.6365334374,"multitask_mean_rmse":0.7035255138,"delta":0.0669920763,"ci95":[-0.0418012043,0.1757853569],"p_holm":1.0},
+        "cytotoxicity": {"single_mean_rmse":0.8950274995,"multitask_mean_rmse":0.8783691366,"delta":-0.0166583629,"ci95":[-0.0818262650,0.0485095391],"p_holm":1.0},
+        "antimicrobial": {"single_mean_rmse":2.2884003745,"multitask_mean_rmse":2.2239981256,"delta":-0.0644022489,"ci95":[-0.4363355453,0.3075310476],"p_holm":1.0}
+      },
+      "sample_size": {
+        "migration": {"single_mean_rmse":0.6361002005,"multitask_mean_rmse":0.6865606968,"delta":0.0504604963,"ci95":[-0.0132124677,0.1141334603],"p_holm":1.0},
+        "cytotoxicity": {"single_mean_rmse":0.9055979685,"multitask_mean_rmse":0.8908173500,"delta":-0.0147806185,"ci95":[-0.0870070430,0.0574458061],"p_holm":1.0},
+        "antimicrobial": {"single_mean_rmse":2.3756512964,"multitask_mean_rmse":2.2671238117,"delta":-0.1085274848,"ci95":[-0.5754122383,0.3583572688],"p_holm":1.0}
+      },
+      "gradnorm": {
+        "migration": {"single_mean_rmse":0.6361002005,"multitask_mean_rmse":0.7222772694,"delta":0.0861770689,"ci95":[-0.0129224343,0.1852765721],"p_holm":1.0},
+        "cytotoxicity": {"single_mean_rmse":0.9055979685,"multitask_mean_rmse":0.8945172392,"delta":-0.0110807293,"ci95":[-0.0797012751,0.0575398166],"p_holm":1.0},
+        "antimicrobial": {"single_mean_rmse":2.3756512964,"multitask_mean_rmse":2.1509719754,"delta":-0.2246793210,"ci95":[-0.8775084972,0.4281498552],"p_holm":1.0}
+      },
+      "task_adapter": {
+        "migration": {"single_mean_rmse":0.6356746422,"multitask_mean_rmse":0.6949518915,"delta":0.0592772493,"ci95":[-0.0198115205,0.1383660191],"p_holm":1.0},
+        "cytotoxicity": {"single_mean_rmse":0.9019118832,"multitask_mean_rmse":0.8869509368,"delta":-0.0149609465,"ci95":[-0.0802351263,0.0503132334],"p_holm":1.0},
+        "antimicrobial": {"single_mean_rmse":2.3659957224,"multitask_mean_rmse":2.1082681019,"delta":-0.2577276206,"ci95":[-0.8808786218,0.3654233807],"p_holm":1.0}
+      }
+    },
+    "interpretation": "These are newly specified prospective sensitivity analyses, not reproductions of the undocumented historical Table 3 implementations. All 15 Holm-adjusted p-values equal 1.0 and all reported 95% intervals include zero; no configuration demonstrates a statistically detectable improvement."
+  },
+  "reproducibility_note": "The full split-level JSON outputs, runtime freezes and input checksums are retained in GitHub Actions artifacts for the workflow runs listed above. This committed file preserves aggregate results. Source supplementary materials and extracted CSVs are not included in this results directory; obtain the original publisher files and run the parsers locally."
+}
