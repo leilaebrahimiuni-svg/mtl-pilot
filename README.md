@@ -1,62 +1,73 @@
-# Task-sharing pilot (H1) for the multi-task framework proposal
+# H1 task-sharing pilot and reproducibility record
 
-Code and results for the preliminary test of H1 (does hard parameter sharing across three
-unrelated datasets change per-task error?) in the manuscript *Toward Multi-Task Prediction of
-Nanoparticle Migration and Toxicity in Food-Contact Packaging: A Framework Proposal and a
-Preliminary Task-Sharing Test* (submitted to Frontiers in Toxicology, Hypothesis and Theory).
+This repository contains project-authored code and audit documentation for the preliminary hard-parameter-sharing experiment (H1) in the manuscript:
 
-## What the code does
+*Toward Multi-Task Prediction of Nanoparticle Migration and Toxicity in Food-Contact Packaging: A Proxy-Task Framework Proposal and Preliminary Task-Sharing Test.*
 
-1. `src/parse_*.py` extract row-level tables from the three source papers' supplementary files
-   (1,847 migration rows, 637 cytotoxicity rows, 199 antimicrobial rows) and stop with an error if
-   the row count differs from the expected one.
-2. `src/mtl_manuscript_protocol.py` runs 20 group-aware splits (70/15/15 by migrant, nanoparticle
-   or experimental condition; seeds 1000-1019). For each task it trains (a) a gradient-boosted
-   regressor (reference only), (b) a single-task network and (c) a shared-trunk multi-task network
-   (one Adam step per epoch on the summed loss; 1,000 epochs; test RMSE read at each task's best
-   validation epoch). Networks are written in NumPy with manual backpropagation; the gradients are
-   checked against finite differences at the start of each run.
-3. `src/analyze_results.py` computes the statistics in the manuscript (paired differences,
-   Nadeau-Bengio corrected t-test, Wilcoxon test, Holm adjustment, 95% intervals).
+**Scope warning:** the three H1 tasks are proxies: conventional small-molecule food-contact partitioning, nanoparticle cytotoxicity and AgNP antimicrobial activity. None is a direct nanoparticle-migration endpoint. The repository does not validate a nanoparticle-migration predictor, H2 transport penalty, H3 migration-specific uncertainty calibration, H4 active learning or external validity.
 
-## Data (not included)
+## Current verified run status (7 December 2026)
 
-Download the following files from the publishers and place them in `data/raw/` under these names.
-All three source papers are CC BY-NC-ND 4.0, so the data and any tables derived from them are not
-redistributed here.
+The current audit branch contains the revised scripts and the following successful GitHub Actions runs:
 
-| Task | Source | File |
-|---|---|---|
-| Migration | Vaferi et al. (2025), Sci. Rep. 15, 7806, https://doi.org/10.1038/s41598-025-92459-x | `41598_2025_92459_MOESM1_ESM.pdf` |
-| Antimicrobial | Dechakupt et al. (2026), Biomater. Biosyst. 21, 100132, https://doi.org/10.1016/j.bbiosy.2026.100132 | `1-s2.0-S2666534426000061-mmc1.docx` |
-| Cytotoxicity | Park et al. (2025), ACS Nanosci. Au 5, 344-352, https://doi.org/10.1021/acsnanoscienceau.5c00035 | `ng5c00035_si_002.xlsx` |
+| Analysis | Workflow run | Result |
+|---|---:|---|
+| Primary H1, 20 exact-condition grouped splits | [46933676083](https://github.com/leilaebrahimiuni-svg/mtl-pilot/actions/runs/46933676083) | Successful; aggregate values match the revised manuscript's primary H1 results |
+| Antimicrobial synthesis-profile grouping | [46935155607](https://github.com/leilaebrahimiuni-svg/mtl-pilot/actions/runs/46935155607) | Successful; separate exploratory analysis |
+| Five newly specified one-factor sensitivities and pooled 15-test Holm analysis | [46935155607](https://github.com/leilaebrahimiuni-svg/mtl-pilot/actions/runs/46935155607) | All five configurations and pooled analysis successful |
 
-## Requirements
+The persistent aggregate record is [results/verified_aggregate_summaries.json](results/verified_aggregate_summaries.json). It contains the primary H1 estimates, the separate synthesis-profile sensitivity, and the 15 newly executed task-by-configuration sensitivity comparisons.
 
-Python 3.12 (tested with 3.12.3), `pip install -r requirements.txt`, plus the command-line tools
-`pdftotext` (poppler) and `pandoc` used by the parsers. Tested versions: NumPy 2.4.4, SciPy 1.17.1,
-scikit-learn 1.8.0, pandas 3.0.2.
+**Important distinction:** the five new sensitivity configurations are explicitly specified prospective reruns. They are not claimed to reproduce the undocumented historical implementations behind the earlier manuscript Table 3. Their protocol is in SENSITIVITY_PROTOCOL_NEW.md. All 15 Holm-adjusted p-values are 1.0 and all reported 95% confidence intervals include zero; none establishes a statistically detectable improvement.
 
-## Run
+## Repository layout
 
-```bash
-python src/parse_vaferi.py
-python src/parse_dechakupt.py
-python src/parse_park.py
-python src/mtl_manuscript_protocol.py 20     # writes results/results_manuscript_protocol.json
-python src/analyze_results.py                # writes results/summary_statistics.json
-```
+All project Python scripts are in the repository root, not in src/:
 
-`results/results_manuscript_protocol.json` is the output reported in the manuscript. Running the
-scripts again on the same input files reproduces it byte for byte (all seeds are fixed).
+- parse_vaferi.py, parse_park.py, parse_dechakupt.py: source-table extraction;
+- mtl_manuscript_protocol_revised.py, analyze_results_revised.py: revised H1 protocol and analysis;
+- run_sensitivity_analysis.py, analyze_sensitivity_results.py: five prospective sensitivity configurations and pooled analysis;
+- REPRODUCIBILITY.md: exact run provenance, inputs, environment and reproduction steps;
+- SOURCE_DATA_LICENSES.md: third-party data provenance and licence boundaries;
+- MANUSCRIPT_CORRECTIONS_AUDIT.md: manuscript correction history and interpretation safeguards.
 
-## Limitations
+## Reproducing the analyses
 
-The pilot tests only hard parameter sharing between proxy tasks that share no mechanism. It does not
-test the physics penalty, conformal prediction or active learning described in the manuscript, and
-none of the datasets contains nanoparticle migration measurements. Networks use linear encoders, one
-trunk width and untuned hyperparameters.
+Use Python 3.12 and install the locked environment:
 
-## License
+    python -m pip install -r requirements-ci-lock.txt
 
-Code: MIT (see `LICENSE`). The license covers the code only, not the source datasets.
+The parsers also require Poppler (pdftotext) and Pandoc. Obtain the original supplementary files from the publisher records listed in SOURCE_DATA_LICENSES.md, place unchanged copies under data/raw/ using the exact filenames in REPRODUCIBILITY.md, and run:
+
+    python parse_vaferi.py
+    python parse_park.py
+    python parse_dechakupt.py
+
+Then run the revised primary H1 analysis:
+
+    python mtl_manuscript_protocol_revised.py 20
+    python analyze_results_revised.py
+
+Run the synthesis-profile sensitivity separately:
+
+    python mtl_manuscript_protocol_revised.py 20 --antimicrobial-grouping synthesis
+    python analyze_results_revised.py results/results_manuscript_protocol_revised_synthesis_grouped.json
+
+Run all five newly specified sensitivity configurations and pool the 15 comparisons:
+
+    for config in long_training wide_trunk sample_size gradnorm task_adapter; do
+      python run_sensitivity_analysis.py 20 --sensitivity-config "$config" --output-prefix results/sensitivity
+    done
+    python analyze_sensitivity_results.py
+
+The fixed split seeds are 1000–1019. The pooled analysis applies one Holm correction family across the 15 task-by-configuration Nadeau–Bengio tests. See the protocol file for the exact operational definition of each configuration.
+
+## Data and licensing
+
+The publisher supplementary files are third-party materials, not MIT-licensed project code. The parser-generated CSVs are not committed as extracted datasets. The MIT licence in this repository applies only to project-authored code. The individual source-file conditions and remaining file-specific checks are recorded in SOURCE_DATA_LICENSES.md. Do not place publisher PDFs, spreadsheets, DOCX files or extracted CSVs into a DOI archive without a separate file-specific licence review.
+
+The old root-level summary_statistics.json and results_manuscript_protocol.json are legacy outputs and do not represent the revised H1 results. Do not cite them. Use only results/verified_aggregate_summaries.json for the aggregate results reported in the revised manuscript.
+
+## Release status
+
+The audit branch and its aggregate result record are public. The full split-level run files, environment freezes and input checksums are preserved in the GitHub Actions artifacts linked above; Actions artifacts are retention-limited and should be downloaded and archived before expiry. No DOI or permanent repository archive has yet been created. The PR targeting main remains separate from the default branch; this audit work does not change main.

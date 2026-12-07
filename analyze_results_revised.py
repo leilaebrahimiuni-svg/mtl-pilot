@@ -5,10 +5,13 @@ corrected resampled t-test. Holm correction is reported separately for the
 three NB tests and the three exploratory Wilcoxon tests.
 """
 import json
+import sys
+from pathlib import Path
 import numpy as np
 from scipy import stats
 
-with open("results/results_manuscript_protocol_revised.json") as f:
+input_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results/results_manuscript_protocol_revised.json")
+with input_path.open() as f:
     R=json.load(f)
 tasks=["migration","cytotoxicity","antimicrobial"]
 k=len(R)
@@ -57,6 +60,8 @@ for task in tasks:
     p_nb.append(p); p_w.append(pw)
 for task,p in zip(tasks,holm(p_nb)): out[task]["p_holm_nadeau_bengio"]=float(p)
 for task,p in zip(tasks,holm(p_w)): out[task]["p_holm_wilcoxon_exploratory"]=float(p)
-with open("results/summary_statistics_revised.json","w") as f:
+output_path = input_path.with_name(input_path.stem.replace("results_manuscript_protocol", "summary_statistics") + ".json")
+with output_path.open("w") as f:
     json.dump(out,f,indent=2)
+print("Saved:", output_path)
 for task in tasks: print(task,out[task])
