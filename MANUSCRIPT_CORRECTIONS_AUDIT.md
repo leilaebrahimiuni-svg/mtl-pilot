@@ -47,3 +47,23 @@ The available repository contains the revised H1 scripts and CI artifacts for th
 ## Prospective rerun
 
 The prospective definitions are recorded in `SENSITIVITY_PROTOCOL_NEW.md`. They are not historical settings. Do not populate a replacement sensitivity table until all five configurations have been implemented, all 20 paired splits have completed, the raw split-level outputs and manifests have been archived, and the 15-test Holm correction has been independently checked.
+
+
+---
+
+## Addendum — 7 December 2026: prospective sensitivity reruns completed
+
+The earlier sections above document the audit status and editorial decisions at the time they were written. The prospective reruns have since been executed successfully and are no longer pending.
+
+GitHub Actions workflow run 46935155607, commit 857fb7f7c49a82946e59801eb86434b7f6514093, completed:
+- the antimicrobial synthesis-profile grouping sensitivity;
+- all five newly specified one-factor sensitivity configurations (long_training, wide_trunk, sample_size, gradnorm and task_adapter);
+- the pooled analysis of all 15 task-by-configuration comparisons using one Holm correction family.
+
+The aggregate results are committed in results/verified_aggregate_summaries.json. All 15 Holm-adjusted p-values equal 1.0 and all 15 reported 95% confidence intervals include zero. No sensitivity configuration demonstrated a statistically detectable improvement.
+
+These newly executed configurations remain distinct from the undocumented historical Table 3 implementations. Their results may be reported only as a newly specified sensitivity analysis, with the operational definitions in SENSITIVITY_PROTOCOL_NEW.md. They must not be described as reproducing the historical values or selected-epoch summaries.
+
+The earlier Data Availability correction is superseded as to the availability of sensitivity outputs. The audit branch now contains the revised H1 scripts, the prospective sensitivity runner and pooled analyzer, and a persistent aggregate results file. Full split-level JSON outputs, runtime freezes and source-input hashes are retained in GitHub Actions artifacts for runs 46933676083 and 46935155607; these artifacts are retention-limited. No DOI or permanent archive has yet been created.
+
+The primary H1 run 46933676083 and later synthesis/sensitivity run 46935155607 are both successful. The later branch commit did not modify the revised primary H1 protocol or analysis scripts; it added the prospective sensitivity implementation/workflow and documentation. The main branch has not been changed by this audit update.
